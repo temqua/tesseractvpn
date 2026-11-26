@@ -7,6 +7,7 @@ import { PlansModule } from '../plans/plans.module';
 import { TelegramModule } from '../telegram/telegram.module';
 import { NalogModule } from '../nalog/nalog.module';
 import { RemnawaveModule } from '../remnawave/remnawave.module';
+import { YookassaClient } from './yookassa.client';
 
 describe('PaymentsService', () => {
   let service: PaymentsService;
@@ -21,7 +22,7 @@ describe('PaymentsService', () => {
         NalogModule,
         RemnawaveModule,
       ],
-      providers: [PaymentsService, PaymentsRepository],
+      providers: [PaymentsService, PaymentsRepository, YookassaClient],
     }).compile();
 
     service = module.get<PaymentsService>(PaymentsService);

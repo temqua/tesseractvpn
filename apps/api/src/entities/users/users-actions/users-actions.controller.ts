@@ -45,8 +45,8 @@ export class UsersActionsController {
   @Get()
   @ApiOperation({ summary: 'Действия пользователя' })
   @ApiOkResponse({ type: UserAction, isArray: true })
-  async findAll(@Param('userId', UserExistsPipe) userId: string) {
-    return await this.usersActionsService.findAll(Number(userId));
+  async getAllByUserId(@Param('userId', UserExistsPipe) userId: string) {
+    return await this.usersActionsService.getAllByUserId(Number(userId));
   }
 
   @Get(':actionId')

@@ -8,6 +8,7 @@ import { PlansModule } from '../plans/plans.module';
 import { TelegramModule } from '../telegram/telegram.module';
 import { NalogModule } from '../nalog/nalog.module';
 import { RemnawaveModule } from '../remnawave/remnawave.module';
+import { YookassaClient } from './yookassa.client';
 
 describe('PaymentsController', () => {
   let controller: PaymentsController;
@@ -23,7 +24,7 @@ describe('PaymentsController', () => {
         RemnawaveModule,
       ],
       controllers: [PaymentsController],
-      providers: [PaymentsService, PaymentsRepository],
+      providers: [PaymentsService, PaymentsRepository, YookassaClient],
     }).compile();
 
     controller = module.get<PaymentsController>(PaymentsController);

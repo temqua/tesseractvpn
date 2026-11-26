@@ -1,5 +1,6 @@
 import ssrClient from '@/app/lib/api/ssr-client';
 import { IVPNUser, IVPNUserDTO, IVPNUserListDTO } from '@/app/lib/api/users/definitions';
+import { IUserAction } from '@/app/lib/api/users-actions/definitions';
 import { IListParams, ListResponse } from '@/app/lib/definitions.global';
 
 export interface IUserListParams extends IListParams {
@@ -27,6 +28,10 @@ export class UsersSSRClient {
 
 	async getServers(id: string) {
 		return await ssrClient.get(`/api/v1/users/${id}/servers`);
+	}
+
+	async getActions(id: string): Promise<IUserAction[]> {
+		return await ssrClient.get(`/api/v1/users/${id}/actions`);
 	}
 }
 export const usersSSRClient = new UsersSSRClient();
