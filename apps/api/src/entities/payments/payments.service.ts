@@ -132,7 +132,7 @@ export class PaymentsService {
         this.approve(paymentId, true).then((approved) => {
           if (approved && !test) {
             this.process(paymentId, {
-              nalog: !test && env.APP_ENV === 'production',
+              nalog: !test && !dto.object.test && env.APP_ENV === 'production',
               dependants: true,
             });
           }
