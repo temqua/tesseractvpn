@@ -103,7 +103,6 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Тестовый webhook ЮKassa' })
   @Post('/webhook-test')
   async hookTest(@Body() dto: IYooKassaWebHook) {
-    this.logger.log(dto);
     return await this.paymentsService.handleHook(dto, true);
   }
 

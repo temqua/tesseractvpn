@@ -17,7 +17,6 @@ export default function TelegramAuth({
 			input.id_token = process.env.NEXT_PUBLIC_MOCK_TG_TOKEN ?? '';
 			input.user = JSON.parse(process.env.NEXT_PUBLIC_MOCK_TG_USER ?? '');
 		}
-		console.log('input :>> ', input);
 		if (input.id_token && input.user) {
 			try {
 				const result = await authClient.authTelegram(input as TGAuthParams);

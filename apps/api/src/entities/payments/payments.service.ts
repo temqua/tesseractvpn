@@ -117,6 +117,10 @@ export class PaymentsService {
   }
 
   async handleHook(dto: IYooKassaWebHook, test = false) {
+    if (env.LOG_HOOKS) {
+      this.logger.log(dto);
+    }
+
     if (dto.event === WebhookEventEnum.PaymentSucceeded) {
       const paymentId = dto.object.metadata?.id;
       if (!paymentId) {

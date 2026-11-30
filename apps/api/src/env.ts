@@ -1,4 +1,4 @@
-import { cleanEnv, json, num, str } from 'envalid';
+import { cleanEnv, json, num, str, bool } from 'envalid';
 import { config } from 'dotenv';
 config();
 
@@ -33,6 +33,7 @@ const env = cleanEnv(process.env, {
   YOOKASSA_TEST_USERNAME: str({ default: '' }),
   YOOKASSA_TEST_PASSWORD: str({ default: '' }),
   PAYMENT_CARDS: str({ default: '' }),
+  LOG_HOOKS: bool({ default: false }),
 });
 
 export default env;

@@ -18,9 +18,7 @@ export async function createAction(state: PaymentFormState, formData: FormData) 
 		userId: Number(formData.get('userId')),
 		status: formData.get('status') as PaymentStatus,
 	};
-	console.log('body :>> ', body);
 	const validatedFields = PaymentFormSchema.safeParse(body);
-	console.log('validatedFields.error :>> ', validatedFields.error);
 	if (!validatedFields.success) {
 		return {
 			errors: treeifyError(validatedFields.error),
@@ -64,7 +62,6 @@ export function getUpdateAction(id: string) {
 			paymentDate: formData.get('paymentDate'),
 			status: formData.get('status'),
 		};
-		console.log('body :>> ', body);
 		const validatedFields = PaymentFormSchema.safeParse(body);
 		if (!validatedFields.success) {
 			return {
