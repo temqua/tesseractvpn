@@ -60,5 +60,19 @@ class SSRClient {
 		});
 		return response;
 	}
+
+	async patch(url: string, params?: RequestInit) {
+		return await this.request(url, {
+			method: 'PATCH',
+			...params,
+		});
+	}
+
+	async delete(url: string, params?: RequestInit) {
+		return await this.request(url, {
+			method: 'DELETE',
+			...params,
+		});
+	}
 }
 export default new SSRClient();

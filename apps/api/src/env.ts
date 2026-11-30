@@ -32,6 +32,7 @@ const env = cleanEnv(process.env, {
   YOOKASSA_PASSWORD: str({ default: '' }),
   YOOKASSA_TEST_USERNAME: str({ default: '' }),
   YOOKASSA_TEST_PASSWORD: str({ default: '' }),
+  PAYMENT_CARDS: str({ default: '' }),
 });
 
 export default env;

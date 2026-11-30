@@ -1,4 +1,3 @@
-import { randomBytes } from 'crypto';
 import { addMonths } from 'date-fns';
 import type { Message, User as TGUser } from 'node-telegram-bot-api';
 import { basename } from 'path';
@@ -44,7 +43,6 @@ export class PaymentsService {
 
 	private nalogService: NalogService = new NalogService();
 	private params = new Map<AvailableFields, unknown>();
-	private tokens = new Map<string, string>();
 	private paymentSteps = {
 		user: false,
 		amount: false,
@@ -68,11 +66,6 @@ export class PaymentsService {
 		from: false,
 		to: false,
 	};
-
-	private paymentSteps = {
-		sendDetails: false,
-	};
-	private paymentRequestParams = new Map();
 
 	async showPayments(message: Message, context: UsersContext, from?: TGUser) {
 		const lang = from?.is_bot ? 'ru' : from?.language_code;
@@ -273,22 +266,16 @@ export class PaymentsService {
 	}
 
 	async paymentRequest(message: Message, context: UsersContext, from?: TGUser, start = true) {
-		this.log(`paymentRequest. Active step ${this.getActiveStep(this.paymentSteps) ?? 'start'}`);
+		this.log('paymentRequest');
 		const lang: string = from?.is_bot || !from ? 'ru' : (from?.language_code ?? 'ru');
 
 		if (start) {
-			this.paymentRequestParams.set(
-				'user_info',
-				`${from.username ?? ''} ${from.first_name ?? ''} ${from.last_name ?? ''}`,
-			);
 			const user = await this.usersClient.getByTelegramId(message.chat.id.toString());
 			const dependantsCount = user?.dependants.length
 				? user.dependants.filter(d => d.active && !d.free).length
 				: 0;
 			const count = 1 + dependantsCount;
 			const plans = await this.plansClient.getAll({ price: user?.price, count });
-
-			this.paymentRequestParams.set('user_id', user.id);
 
 			try {
 				const keyboard = plans
@@ -300,6 +287,7 @@ export class PaymentsService {
 								[CmdCode.Scope]: CommandScope.Users,
 								[CmdCode.Context]: {
 									[CmdCode.Command]: VPNUserCommand.UserPay,
+									id: user.id,
 									plid: plan.id,
 								},
 								[CmdCode.Processing]: 1,
@@ -308,7 +296,7 @@ export class PaymentsService {
 					]);
 				const text = dict.select_plan[lang];
 
-				const ms = await bot.editMessageText(text, {
+				await bot.editMessageText(text, {
 					chat_id: message.chat.id,
 					message_id: message.message_id,
 					parse_mode: 'MarkdownV2',
@@ -317,105 +305,88 @@ export class PaymentsService {
 					},
 				});
 				this.usersClient.captureDelivery(user.id, text);
-				this.paymentRequestParams.set('msg_id', ms.message_id);
 				this.usersClient.createAction(user.id, 'UserPay', dict.pay[lang]);
-				setActiveStep('sendDetails', this.paymentSteps);
 			} catch (error) {
-				this.sendAndCaptureMessage(message.chat.id, user.id, `Ошибка обработки платежа ${error}`);
+				this.sendAndCaptureMessage(message.chat.id, user.id, `Ошибка подготовки платежа ${error}`);
 				bot.sendMessage(
 					env.ADMIN_USER_ID,
-					`Ошибка обработки платежа для пользователя ${message.chat.id} ${error}`,
+					`Ошибка подготовки платежа для пользователя ${message.chat.id} ${error}`,
 				);
-				this.paymentRequestParams.clear();
 				this.params.clear();
 				globalHandler.finishCommand();
 			}
 			return;
 		}
 
-		if (this.paymentSteps.sendDetails) {
-			const planId = Number(context.plid);
-			this.paymentRequestParams.set('plan_id', planId);
-			const userId = this.paymentRequestParams.get('user_id');
-			const text = `${env.PAYMENT_CARDS}\n${dict.click_to_confirm_payment[lang]}`;
-			bot.editMessageText(text, {
-				chat_id: message.chat.id,
-				message_id: this.paymentRequestParams.get('msg_id'),
-				parse_mode: 'MarkdownV2',
-				reply_markup: {
-					inline_keyboard: [
-						[
-							{
-								text: dict.paid[lang],
-								callback_data: JSON.stringify({
-									[CmdCode.Scope]: CommandScope.Users,
-									[CmdCode.Context]: {
-										[CmdCode.Command]: VPNUserCommand.UserPay,
-										id: userId,
-									},
-									[CmdCode.Processing]: 1,
-								}),
-							},
-						],
-					],
-				},
-			});
-			this.usersClient.captureDelivery(userId, text);
-			resetSteps(this.paymentSteps);
+		const planId = context.plid;
+		const userId = Number(context.id);
+		if (!planId || !userId) {
+			await bot.sendMessage(
+				message.chat.id,
+				'Не удалось определить выбранный тариф. Попробуйте выбрать его ещё раз.',
+			);
+			globalHandler.finishCommand();
 			return;
 		}
+		try {
+			await this.client.launch(userId, Number(planId), message.message_id);
+		} catch (error) {
+			await this.sendAndCaptureMessage(message.chat.id, userId, `Ошибка инициализации платежа ${error}`);
+			logger.error(`Ошибка инициализации платежа для пользователя ${userId}: ${error}`);
+		} finally {
+			globalHandler.finishCommand();
+		}
+	}
 
-		const userInfo = this.paymentRequestParams.get('user_info') ?? '';
-		const planId = this.paymentRequestParams.get('plan_id');
-		const [user, plan] = await Promise.all([
-			this.usersClient.getById(Number(context.id)),
-			this.plansClient.getById(planId),
-		]);
-		const mesId = this.paymentRequestParams.get('msg_id');
-		const { id, token } = await this.init(user.id, planId);
-		// const yookassa = await this.yookassaCheckout(id);
+	async notifyAdminAboutManualPayment(message: Message, context: UsersContext, from?: TGUser) {
+		const lang: string = from?.is_bot || !from ? 'ru' : (from?.language_code ?? 'ru');
+
 		bot.editMessageText(dict.payment_request[lang], {
 			reply_markup: getUserKeyboard(lang),
-			message_id: mesId,
+			message_id: message.message_id,
 			chat_id: message.chat.id,
 		});
-		this.usersClient.captureDelivery(user.id, dict.payment_request[lang]);
-		this.usersClient.createAction(user.id, 'UserPay', `${dict.paid[lang]}`);
-		await bot.sendMessage(
-			env.ADMIN_USER_ID,
-			`Пользователь ${user.username} (id = ${context.id}) ${userInfo} оставил заявку на платёж в ${plan?.amount}. ID платежа ${id}`,
-			{
-				reply_markup: {
-					inline_keyboard: [
-						[
-							{
-								text: dict.confirm_payment[lang],
-								callback_data: JSON.stringify({
-									[CmdCode.Scope]: CommandScope.Users,
-									[CmdCode.Context]: {
-										[CmdCode.Command]: VPNUserCommand.ApprovePayment,
-										t: token,
-									},
-								}),
-							},
+		const shortId = context.pid;
+		if (!shortId) {
+			await bot.sendMessage(message.chat.id, 'Заявка на платёж устарела.');
+			globalHandler.finishCommand();
+			return;
+		}
+		try {
+			const lang = from?.language_code === 'en' ? 'en' : 'ru';
+			const userInfo = `${from?.username ?? ''} ${from?.first_name ?? ''} ${from?.last_name ?? ''}`;
+			const [user, payment] = await Promise.all([
+				this.usersClient.getById(Number(context.id)),
+				this.client.getPendingManualByShortId(shortId),
+			]);
+			await bot.sendMessage(
+				env.ADMIN_USER_ID,
+				`Пользователь ${user.username} (id = ${user.id ?? '?'}) ${userInfo} оставил заявку на платёж в ${payment?.amount ?? '?'}. ID платежа ${payment?.id}. approvalCode: ${shortId}`,
+				{
+					reply_markup: {
+						inline_keyboard: [
+							[
+								{
+									text: dict.confirm_payment[lang],
+									callback_data: JSON.stringify({
+										[CmdCode.Scope]: CommandScope.Users,
+										[CmdCode.Context]: {
+											[CmdCode.Command]: VPNUserCommand.ApprovePayment,
+											t: shortId,
+										},
+									}),
+								},
+							],
 						],
-					],
+					},
 				},
-			},
-		);
-		this.paymentRequestParams.clear();
-		globalHandler.finishCommand();
-	}
-
-	async yookassaCheckout(paymentId: string) {
-		return await this.client.checkout(paymentId);
-	}
-
-	async init(userId: number, planId: number) {
-		const id = await this.client.init(userId, planId);
-		const token = randomBytes(4).toString('hex');
-		this.tokens.set(token, id);
-		return { id, token };
+			);
+		} catch (error) {
+			await bot.sendMessage(message.chat.id, `Ошибка передачи заявки о ручной оплате ${error}`);
+			logger.error(`Ошибка передачи заявки о ручной оплате ${shortId}: ${error}`);
+		} finally {
+			globalHandler.finishCommand();
+		}
 	}
 
 	async approveManually(message: Message, start: boolean) {
@@ -431,27 +402,32 @@ export class PaymentsService {
 			return;
 		}
 
-		await this.approvePaymentById(message.chat.id, paymentId);
+		await this.approvePayment(message.chat.id, paymentId);
 		globalHandler.finishCommand();
 	}
 
 	async approvePaymentNew(message: Message, context: UsersContext, start: boolean) {
 		if (start) {
-			const paymentId = context.t ? this.tokens.get(context.t) : undefined;
-			if (!paymentId) {
+			if (!context.t) {
 				await bot.sendMessage(message.chat.id, 'Заявка на платёж устарела');
 				globalHandler.finishCommand();
 				return;
 			}
-			await this.approvePaymentById(message.chat.id, paymentId, start, context);
+			const payment = await this.client.getPendingManualByShortId(context.t);
+			if (!payment) {
+				await bot.sendMessage(message.chat.id, 'Платёж не найден по короткому ID');
+				globalHandler.finishCommand();
+				return;
+			}
+			await this.approvePayment(message.chat.id, payment.id, start, context);
 			return;
 		}
 
 		const paymentId: string = this.params.get('paymentId') as string;
-		await this.approvePaymentById(message.chat.id, paymentId, start, context);
+		await this.approvePayment(message.chat.id, paymentId, start, context);
 	}
 
-	private async approvePaymentById(chatId: number, paymentId: string, start = true, context?: UsersContext) {
+	private async approvePayment(chatId: number, paymentId: string, start = true, context?: UsersContext) {
 		this.log('approvePayment');
 		if (start) {
 			const payment = await this.client.getById(paymentId);
@@ -518,9 +494,9 @@ ${this.formatPaymentProcessResult(processResult)}`,
 		globalHandler.finishCommand();
 	}
 
-	async approvePayment(message: Message, context: UsersContext, start: boolean) {
-		await this.pay(message, context, start);
-	}
+	// async approvePayment(message: Message, context: UsersContext, start: boolean) {
+	// 	await this.pay(message, context, start);
+	// }
 
 	async pay(message: Message | null, context: UsersContext, start: boolean) {
 		this.log(`pay. Active step "${this.getActiveStep(this.paymentSteps) ?? 'start'}"`);
@@ -790,26 +766,26 @@ ${this.formatPaymentProcessResult(processResult)}`,
 		globalHandler.finishCommand();
 	}
 
-	private async addPaymentNalog(chatId: number, username: string, amount: number, id: string) {
-		this.log('addPaymentNalog');
-		try {
-			const token = await this.nalogService.auth();
-			const paymentId = await this.nalogService.addNalog(token, amount, id);
-			if (!paymentId) {
-				const errMessage = `Ошибка! При добавлении налога за пользователя ${username} не получен ID операции`;
-				logger.error(`[${basename(__filename)}]: ${errMessage}`);
-				await bot.sendMessage(chatId, errMessage);
-			} else {
-				const successMessage = `Налог успешно добавлен за пользователя ${username}`;
-				logger.success(`[${basename(__filename)}]: ${successMessage} `);
-				await bot.sendMessage(chatId, successMessage);
-			}
-		} catch (err) {
-			const errMessage = `Ошибка при добавлении налога для пользователя ${username}: ${err}`;
-			logger.error(`[${basename(__filename)}]: ${errMessage}`);
-			await bot.sendMessage(chatId, errMessage);
-		}
-	}
+	// private async addPaymentNalog(chatId: number, username: string, amount: number, id: string) {
+	// 	this.log('addPaymentNalog');
+	// 	try {
+	// 		const token = await this.nalogService.auth();
+	// 		const paymentId = await this.nalogService.addNalog(token, amount, id);
+	// 		if (!paymentId) {
+	// 			const errMessage = `Ошибка! При добавлении налога за пользователя ${username} не получен ID операции`;
+	// 			logger.error(`[${basename(__filename)}]: ${errMessage}`);
+	// 			await bot.sendMessage(chatId, errMessage);
+	// 		} else {
+	// 			const successMessage = `Налог успешно добавлен за пользователя ${username}`;
+	// 			logger.success(`[${basename(__filename)}]: ${successMessage} `);
+	// 			await bot.sendMessage(chatId, successMessage);
+	// 		}
+	// 	} catch (err) {
+	// 		const errMessage = `Ошибка при добавлении налога для пользователя ${username}: ${err}`;
+	// 		logger.error(`[${basename(__filename)}]: ${errMessage}`);
+	// 		await bot.sendMessage(chatId, errMessage);
+	// 	}
+	// }
 
 	private formatUserPayment(p: Payment) {
 		return `${p.amount} ${p.currency} оплачено ${formatDate(p.paymentDate).replace(/[-.*#_]/g, match => `\\${match}`)} на срок до ${p.expiresOn ? formatDate(p.expiresOn).replace(/[-.*#_]/g, match => `\\${match}`) : 'unset'}

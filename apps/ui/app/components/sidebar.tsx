@@ -11,6 +11,16 @@ export default function Sidebar() {
 		user.role === UserRole.ADMIN ? (
 			<>
 				<SidebarItem active={pathname.includes('/admin/users')} href="/admin/users" label="Users" />
+				<SidebarItem
+					active={pathname.includes('/admin/user-settings')}
+					href="/admin/user-settings"
+					label="User Settings"
+				/>
+				<SidebarItem
+					active={pathname.includes('/admin/settings')}
+					href="/admin/settings"
+					label="Global Settings"
+				/>
 				<SidebarItem active={pathname.includes('/admin/actions')} href="/admin/actions" label="Actions" />
 				<SidebarItem active={pathname.includes('/admin/payments')} href="/admin/payments" label="Payments" />
 				<SidebarItem

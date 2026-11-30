@@ -1,11 +1,6 @@
 import { LocaleEnum } from './yookassa.definitions';
 
-export type IConfirmation =
-  | IConfirmationRedirect
-  | IConfirmationEmbedded
-  | IConfirmationQR
-  | IConfirmationExternal
-  | IConfirmationMobileApp;
+export type IConfirmation = IConfirmationRedirect | IConfirmationMobileApp;
 
 export enum ConfirmationTypesEnum {
   embedded = 'embedded',

@@ -201,6 +201,10 @@ Your referral link: https://t.me/tesseract_users_bot?start=${refId}`,
     ru: 'Загрузить ключ',
     en: 'Download key',
   },
+  payment_yookassa: {
+    ru: 'Нажмите на кнопку ниже, чтобы оплатить',
+    en: 'Click the button below to pay',
+  },
   payment_request: {
     ru: 'Ваша заявка на платёж учтена. Ожидайте подтверждения от администратора.',
     en: 'Your payment request has been accepted. Please wait for confirmation from the administrator.',

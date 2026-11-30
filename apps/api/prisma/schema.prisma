@@ -49,6 +49,7 @@ model User {
   messageDeliveries    MessageDelivery[]
   referrerTransactions ReferralTransaction[] @relation("ReferrerTransactionsToReferrer")
   referredTransactions ReferralTransaction[] @relation("ReferrerTransactionsToReferred")
+  settings              UserSetting[]
 
   @@map("users")
 }
@@ -159,6 +160,27 @@ model BotApiRequestException {
   @@map("audit_bot_api_request_exceptions")
 }
 
+model Setting {
+  key       String      @id
+  value     String
+  type      SettingType @default(STRING)
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+model UserSetting {
+  userId    Int         @map("user_id")
+  key       String
+  value     String
+  type      SettingType @default(STRING)
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@map("user_settings")
+}
+
 model BotIncomingMessages {
   id           Int      @id @default(autoincrement())
   telegramId   String   @map(name: "telegram_id")
@@ -250,4 +272,10 @@ enum PaymentStatus {
   PENDING
 
   @@map("payment_status")
+}
+
+enum SettingType {
+  NUMBER
+  STRING
+  BOOLEAN
 }

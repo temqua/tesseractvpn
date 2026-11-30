@@ -300,3 +300,22 @@ export enum LocaleEnum {
   /** English */
   en_US = 'en_US',
 }
+
+export interface IYookassaError {
+  type: 'error';
+  id: string;
+  code:
+    | 'invalid_request'
+    | 'invalid_credentials'
+    | 'forbidden'
+    | 'not_found'
+    | 'too_many_requests'
+    | 'internal_server_error';
+  description: string;
+  parameter?: string;
+  /**
+   * Дополнительная причина отказа при `code: 'refusal'`.
+   * Возвращается при нарушении правил бизнес-логики.
+   */
+  reason?: string;
+}

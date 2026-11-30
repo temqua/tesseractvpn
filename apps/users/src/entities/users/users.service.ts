@@ -1445,82 +1445,82 @@ ${dict.payment_through[lang]} @tesseract\\_users\\_bot`;
 		}
 	}
 
-	async paymentRequest(message: Message, context: UsersContext, from?: TGUser, start = true) {
-		const lang = from?.is_bot || !from ? 'ru' : from?.language_code;
-		if (!start) {
-			const user = await this.client.getById(Number(context.id));
-			const userInfo = this.params.get('user_info') ?? '';
-			const mesId = this.paymentRequestParams.get('msg_id');
-			bot.editMessageText(dict.payment_request[lang], {
-				reply_markup: getUserKeyboard(lang),
-				message_id: mesId,
-				chat_id: message.chat.id,
-			});
-			this.client.createAction(user.id, 'UserPay', `${dict.paid[lang]}`);
-			this.client.captureDelivery(user.id, dict.payment_request[lang]);
-			// bot.sendMessage(message.chat.id, dict.payment_request[lang], {
-			// 	reply_markup: getUserKeyboard(lang),
-			// });
-			bot.sendMessage(
-				env.ADMIN_USER_ID,
-				`Пользователь ${user.username} (id = ${context.id}) ${userInfo} оставил заявку на платёж`,
-				{
-					reply_markup: {
-						inline_keyboard: [
-							[
-								{
-									text: dict.confirm_payment[lang],
-									callback_data: JSON.stringify({
-										[CmdCode.Scope]: CommandScope.Users,
-										[CmdCode.Context]: {
-											[CmdCode.Command]: VPNUserCommand.ApprovePayment,
-											id: context.id,
-										},
-									}),
-								},
-							],
-						],
-					},
-				},
-			);
+	// async paymentRequest(message: Message, context: UsersContext, from?: TGUser, start = true) {
+	// 	const lang = from?.is_bot || !from ? 'ru' : from?.language_code;
+	// 	if (!start) {
+	// 		const user = await this.client.getById(Number(context.id));
+	// 		const userInfo = this.params.get('user_info') ?? '';
+	// 		const mesId = this.paymentRequestParams.get('msg_id');
+	// 		bot.editMessageText(dict.payment_request[lang], {
+	// 			reply_markup: getUserKeyboard(lang),
+	// 			message_id: mesId,
+	// 			chat_id: message.chat.id,
+	// 		});
+	// 		this.client.createAction(user.id, 'UserPay', `${dict.paid[lang]}`);
+	// 		this.client.captureDelivery(user.id, dict.payment_request[lang]);
+	// 		// bot.sendMessage(message.chat.id, dict.payment_request[lang], {
+	// 		// 	reply_markup: getUserKeyboard(lang),
+	// 		// });
+	// 		bot.sendMessage(
+	// 			env.ADMIN_USER_ID,
+	// 			`Пользователь ${user.username} (id = ${context.id}) ${userInfo} оставил заявку на платёж`,
+	// 			{
+	// 				reply_markup: {
+	// 					inline_keyboard: [
+	// 						[
+	// 							{
+	// 								text: dict.confirm_payment[lang],
+	// 								callback_data: JSON.stringify({
+	// 									[CmdCode.Scope]: CommandScope.Users,
+	// 									[CmdCode.Context]: {
+	// 										[CmdCode.Command]: VPNUserCommand.ApprovePayment,
+	// 										id: context.id,
+	// 									},
+	// 								}),
+	// 							},
+	// 						],
+	// 					],
+	// 				},
+	// 			},
+	// 		);
 
-			globalHandler.finishCommand();
-			return;
-		}
-		this.params.set('user_info', `${from.username ?? ''} ${from.first_name ?? ''} ${from.last_name ?? ''}`);
-		const user = await this.client.getByTelegramId(message.chat.id.toString());
-		try {
-			const mess = await this.getPaymentString(user, lang);
-			const ms = await bot.sendMessage(message.chat.id, `${mess}\n${dict.click_to_confirm_payment[lang]}`, {
-				parse_mode: 'MarkdownV2',
-				reply_markup: {
-					inline_keyboard: [
-						[
-							{
-								text: dict.paid[lang],
-								callback_data: JSON.stringify({
-									[CmdCode.Scope]: CommandScope.Users,
-									[CmdCode.Context]: {
-										[CmdCode.Command]: VPNUserCommand.UserPay,
-										id: user.id,
-									},
-									[CmdCode.Processing]: 1,
-								}),
-							},
-						],
-					],
-				},
-			});
-			this.client.captureDelivery(user.id, `${mess}\n${dict.click_to_confirm_payment[lang]}`);
-			this.paymentRequestParams.set('msg_id', ms.message_id);
-			this.client.createAction(user.id, 'UserPay', dict.pay[lang]);
-		} catch (error) {
-			this.sendAndCaptureMessage(message.chat.id, user.id, `Ошибка обработки платежа ${error}`);
-			bot.sendMessage(env.ADMIN_USER_ID, `Ошибка обработки платежа для пользователя ${message.chat.id} ${error}`);
-			this.paymentRequestParams.clear();
-			globalHandler.finishCommand();
-		}
-	}
+	// 		globalHandler.finishCommand();
+	// 		return;
+	// 	}
+	// 	this.params.set('user_info', `${from.username ?? ''} ${from.first_name ?? ''} ${from.last_name ?? ''}`);
+	// 	const user = await this.client.getByTelegramId(message.chat.id.toString());
+	// 	try {
+	// 		const mess = await this.getPaymentString(user, lang);
+	// 		const ms = await bot.sendMessage(message.chat.id, `${mess}\n${dict.click_to_confirm_payment[lang]}`, {
+	// 			parse_mode: 'MarkdownV2',
+	// 			reply_markup: {
+	// 				inline_keyboard: [
+	// 					[
+	// 						{
+	// 							text: dict.paid[lang],
+	// 							callback_data: JSON.stringify({
+	// 								[CmdCode.Scope]: CommandScope.Users,
+	// 								[CmdCode.Context]: {
+	// 									[CmdCode.Command]: VPNUserCommand.UserPay,
+	// 									id: user.id,
+	// 								},
+	// 								[CmdCode.Processing]: 1,
+	// 							}),
+	// 						},
+	// 					],
+	// 				],
+	// 			},
+	// 		});
+	// 		this.client.captureDelivery(user.id, `${mess}\n${dict.click_to_confirm_payment[lang]}`);
+	// 		this.paymentRequestParams.set('msg_id', ms.message_id);
+	// 		this.client.createAction(user.id, 'UserPay', dict.pay[lang]);
+	// 	} catch (error) {
+	// 		this.sendAndCaptureMessage(message.chat.id, user.id, `Ошибка обработки платежа ${error}`);
+	// 		bot.sendMessage(env.ADMIN_USER_ID, `Ошибка обработки платежа для пользователя ${message.chat.id} ${error}`);
+	// 		this.paymentRequestParams.clear();
+	// 		globalHandler.finishCommand();
+	// 	}
+	// }
 
 	async signUpUser(message: Message, context: UsersContext, from: TGUser, start = true) {
 		const lang = from?.is_bot || !from ? 'ru' : from?.language_code;

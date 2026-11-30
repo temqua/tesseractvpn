@@ -1,7 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import env from '../../env';
 import { TelegramClient } from './telegram.client';
-import { SendMessageBody } from './telegram.definitions';
+import {
+  ChatId,
+  EditMessageTextOptions,
+  InlineKeyboardMarkup,
+  ParseMode,
+  SendMessageBody,
+} from './telegram.definitions';
 
 @Injectable()
 export class TelegramBotService {
@@ -39,5 +45,40 @@ export class TelegramBotService {
       );
     }
     return sent;
+  }
+
+  async editMessageText(
+    chatId: ChatId,
+    messageId: number,
+    text: string,
+    replyMarkup?: InlineKeyboardMarkup,
+    parseMode?: ParseMode,
+  ): Promise<boolean> {
+    try {
+      const body: EditMessageTextOptions = {
+        chat_id: chatId,
+        message_id: messageId,
+        text,
+        parse_mode: parseMode,
+        reply_markup: replyMarkup,
+      };
+      const response = await this.client.editMessageText(body);
+      if (!response.ok) {
+        this.logger.error(
+          `Error while editing telegram message ${messageId}: ${response.status} ${response.statusText}`,
+        );
+        const isJson = response.headers
+          .get('Content-Type')
+          ?.includes('application/json');
+        if (response.body && isJson) {
+          const parsed = await response.text();
+          this.logger.error(parsed);
+        }
+      }
+      return response.ok;
+    } catch (err) {
+      this.logger.error(`Failed to edit telegram message ${messageId}. ${err}`);
+      return false;
+    }
   }
 }

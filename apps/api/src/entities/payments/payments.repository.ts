@@ -98,6 +98,28 @@ export class PaymentsRepository {
     });
   }
 
+  async setYookassaPaymentId(id: string, yookassaPaymentId: string) {
+    return await this.databaseService.client.payment.update({
+      where: { id },
+      data: { yookassaPaymentId },
+    });
+  }
+
+  async findPendingManualByIdPrefix(prefix: string) {
+    return await this.databaseService.client.payment.findMany({
+      where: {
+        id: { startsWith: prefix },
+        status: PaymentStatus.PENDING,
+        yookassaPaymentId: null,
+      },
+      take: 2,
+      include: {
+        user: { include: { dependants: true } },
+        plan: {},
+      },
+    });
+  }
+
   async update(id: string, updatePaymentDto: UpdatePaymentDto) {
     return await this.databaseService.client.payment.update({
       data: {

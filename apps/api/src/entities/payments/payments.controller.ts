@@ -21,13 +21,11 @@ import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentInitDto } from './dto/init-payment.dto';
 import { PaymentListDto } from './dto/list-dto';
 import { IPaymentProcessDto } from './dto/process-payment.dto';
+import { StartPaymentDto } from './dto/start-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
-import { PaymentsService } from './payments.service';
 import { Payment } from './entities/payment.entity';
-import {
-  WebhookEventEnum,
-  type IYooKassaWebHook,
-} from './yookassa.definitions';
+import { PaymentsService } from './payments.service';
+import { type IYooKassaWebHook } from './yookassa.definitions';
 
 @ApiTags('payments')
 @ApiBearerAuth()
@@ -54,6 +52,15 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Сумма платежей' })
   async sum() {
     return await this.paymentsService.sum();
+  }
+
+  @Get('/manual/:shortId')
+  @ApiOperation({
+    summary: 'Ручной платёж по короткому ID из кнопки подтверждения',
+  })
+  @ApiOkResponse({ type: Payment })
+  async findPendingManualByShortId(@Param('shortId') shortId: string) {
+    return await this.paymentsService.findPendingManualByShortId(shortId);
   }
 
   @Get(':id')
@@ -118,8 +125,18 @@ export class PaymentsController {
     return await this.paymentsService.process(id, body);
   }
 
+  @Post('/launch')
+  @ApiOperation({
+    summary: 'Создать платёж и запустить выбранный способ оплаты',
+  })
+  async launch(@Body() dto: StartPaymentDto) {
+    return await this.paymentsService.launch(dto);
+  }
+
   @Post('/checkout/:id')
-  @ApiOperation({ summary: 'Сформировать checkout-ссылку' })
+  @ApiOperation({
+    summary: 'Создать checkout в ЮKassa для существующего платежа',
+  })
   async checkout(@Param('id') id: string) {
     return await this.paymentsService.checkout(id);
   }

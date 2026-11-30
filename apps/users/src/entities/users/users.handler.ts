@@ -190,6 +190,9 @@ class UsersCommandsHandler implements ICommandHandler {
 		if (context[CmdCode.Command] === VPNUserCommand.UserPay) {
 			await this.paymentsService.paymentRequest(message, context, from, this.state.init);
 		}
+		if (context[CmdCode.Command] === VPNUserCommand.UserPaid) {
+			await this.paymentsService.notifyAdminAboutManualPayment(message, context, from);
+		}
 		if (context[CmdCode.Command] === VPNUserCommand.ApprovePayment) {
 			await this.paymentsService.approvePaymentNew(message, context, this.state.init);
 		}

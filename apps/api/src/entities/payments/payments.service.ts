@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -25,6 +26,10 @@ import { PaymentStatus } from '@prisma/client';
 import { IChildResult, IPaymentProcessResultDto } from './payments.types';
 import { IPaymentProcessDto } from './dto/process-payment.dto';
 import { YookassaClient } from './yookassa.client';
+import { UserSettingsService } from '../user-settings/user-settings.service';
+import { StartPaymentDto } from './dto/start-payment.dto';
+import { CmdCode, VPNUserCommand } from '../../enums';
+const YOOKASSA_ENABLED_SETTING = 'yookassaEnabled';
 @Injectable()
 export class PaymentsService {
   constructor(
@@ -36,6 +41,7 @@ export class PaymentsService {
     private telegramJobsService: TelegramJobsService,
     private telegramBotService: TelegramBotService,
     private yookassaClient: YookassaClient,
+    private userSettingsService: UserSettingsService,
   ) {}
 
   private readonly logger = new Logger(PaymentsService.name);
@@ -124,9 +130,6 @@ export class PaymentsService {
           dependants: true,
         });
       }
-      // return this.jobsService.execute(TesseractJob.ApprovePayment, {
-      //   addNalog: env.APP_ENV === 'production',
-      // });
     }
     return JSON.stringify(dto);
   }
@@ -364,13 +367,111 @@ export class PaymentsService {
 
   async checkout(id: string) {
     const payment = await this.findOne(id);
-    if (!payment) {
-      throw new NotFoundException(`Payment with id ${id} not found`);
-    }
     return await this.yookassaClient.checkout(
       payment.amount,
       payment.id,
       env.APP_ENV !== 'production',
     );
+  }
+
+  async launch(dto: StartPaymentDto) {
+    const user = await this.usersService.findOne(dto.userId);
+    if (!user?.telegramId) {
+      throw new NotFoundException(`Telegram user ${dto.userId} not found`);
+    }
+
+    const payment = await this.init({ userId: dto.userId, planId: dto.planId });
+    const lang = user.languageCode === 'en' ? 'en' : 'ru';
+    const yookassaEnabledSetting = await this.userSettingsService.getValue(
+      dto.userId,
+      YOOKASSA_ENABLED_SETTING,
+    );
+    const isYookassaEnabled = yookassaEnabledSetting === 'true';
+    if (isYookassaEnabled) {
+      const response = await this.checkout(payment.id);
+      if (typeof response.id === 'string') {
+        await this.repository.setYookassaPaymentId(payment.id, response.id);
+      }
+
+      const confirmationUrl = response.confirmation?.confirmation_url;
+      if (!confirmationUrl) {
+        throw new InternalServerErrorException(
+          'YooKassa response has no confirmation_url',
+        );
+      }
+      const sent = await this.telegramBotService.editMessageText(
+        user.telegramId,
+        dto.messageId,
+        dict.payment_yookassa[lang],
+        {
+          inline_keyboard: [
+            [
+              {
+                text: dict.pay[lang],
+                url: confirmationUrl,
+              },
+            ],
+          ],
+        },
+      );
+      if (!sent) {
+        throw new InternalServerErrorException(
+          'Failed to send YooKassa checkout link to Telegram user',
+        );
+      }
+      return { success: true };
+    }
+
+    const shortId = payment.id.slice(0, 8);
+    const paidCallback = JSON.stringify({
+      [CmdCode.Scope]: 'u',
+      [CmdCode.Context]: {
+        [CmdCode.Command]: VPNUserCommand.UserPaid,
+        id: String(user.id),
+        pid: shortId,
+      },
+      [CmdCode.Processing]: 1,
+    });
+    const manualMessage = `${env.PAYMENT_CARDS}\n${dict.click_to_confirm_payment[lang]}`;
+    const sent = await this.telegramBotService.editMessageText(
+      user.telegramId,
+      dto.messageId,
+      manualMessage,
+      {
+        inline_keyboard: [
+          [
+            {
+              text: dict.paid[lang],
+              callback_data: paidCallback,
+            },
+          ],
+        ],
+      },
+      'MarkdownV2',
+    );
+    if (!sent) {
+      throw new InternalServerErrorException(
+        'Failed to send manual payment instructions to Telegram user',
+      );
+    }
+    return { success: true };
+  }
+
+  async findPendingManualByShortId(shortId: string) {
+    if (!/^[0-9a-f]{8}$/i.test(shortId)) {
+      throw new BadRequestException('Invalid payment ID prefix');
+    }
+    const payments = await this.repository.findPendingManualByIdPrefix(shortId);
+    if (!payments.length) {
+      throw new NotFoundException(
+        `Pending manual payment ${shortId} not found`,
+      );
+    }
+    if (payments.length > 1) {
+      throw new BadRequestException(
+        `Payment ID prefix ${shortId} is ambiguous`,
+      );
+    }
+    return payments[0];
   }
 }

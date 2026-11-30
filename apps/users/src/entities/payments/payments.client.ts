@@ -28,6 +28,11 @@ export class PaymentsClient {
 		return result as Payment;
 	}
 
+	async getPendingManualByShortId(shortId: string): Promise<Payment | null> {
+		const result = await client.get(`/admin/payments/manual/${shortId}`);
+		return result as Payment;
+	}
+
 	async create(dto: CreatePaymentDto): Promise<Payment | null> {
 		const result = await client.post(`/admin/payments`, {
 			body: JSON.stringify(dto),
@@ -101,7 +106,9 @@ export class PaymentsClient {
 		});
 	}
 
-	async checkout(id: string) {
-		return await client.post(`/admin/payments/checkout/${id}`);
+	async launch(userId: number, planId: number, messageId: number) {
+		return await client.post('/admin/payments/launch', {
+			body: JSON.stringify({ userId, planId, messageId }),
+		});
 	}
 }

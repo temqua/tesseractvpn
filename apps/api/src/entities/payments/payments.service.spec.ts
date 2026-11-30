@@ -8,6 +8,7 @@ import { TelegramModule } from '../telegram/telegram.module';
 import { NalogModule } from '../nalog/nalog.module';
 import { RemnawaveModule } from '../remnawave/remnawave.module';
 import { YookassaClient } from './yookassa.client';
+import { UserSettingsModule } from '../user-settings/user-settings.module';
 
 describe('PaymentsService', () => {
   let service: PaymentsService;
@@ -21,6 +22,7 @@ describe('PaymentsService', () => {
         TelegramModule,
         NalogModule,
         RemnawaveModule,
+        UserSettingsModule,
       ],
       providers: [PaymentsService, PaymentsRepository, YookassaClient],
     }).compile();

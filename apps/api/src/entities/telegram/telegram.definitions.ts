@@ -1,32 +1,41 @@
-export type SendMessageBody = {
+export interface SendMessageBody extends SendMessageOptions {
   business_connection_id?: string;
-  chat_id: number | string;
-  message_thread_id?: number;
+  chat_id: ChatId;
   direct_messages_topic_id?: number;
   text: string;
-  parse_mode?: string;
-  disable_notification?: boolean;
-  protect_content?: boolean;
   allow_paid_broadcast?: boolean;
   message_effect_id?: string;
-  link_preview_options?: object;
-  entities?: object[];
   ephemeral_message_parameters?: object;
   suggested_post_parameters?: object;
-  reply_parameters?: object;
+}
+
+export interface SendMessageOptions extends SendBasicOptions {
+  parse_mode?: ParseMode | undefined;
+  disable_web_page_preview?: boolean | undefined;
+  entities?: MessageEntity[] | undefined;
+}
+
+export interface SendBasicOptions {
+  message_thread_id?: number | undefined;
+  disable_notification?: boolean | undefined;
+  reply_to_message_id?: number | undefined;
   reply_markup?:
     | InlineKeyboardMarkup
     | ReplyKeyboardMarkup
     | ReplyKeyboardRemove
     | ForceReply
     | undefined;
-};
+  protect_content?: boolean | undefined;
+  reply_parameters?: ReplyParameters;
+  allow_sending_without_reply?: boolean | undefined;
+  link_preview_options?: LinkPreviewOptions;
+}
 
 export type SendMessageParams = Partial<
   Omit<SendMessageBody, 'chat_id' | 'text'>
 >;
 
-interface InlineKeyboardMarkup {
+export interface InlineKeyboardMarkup {
   inline_keyboard: InlineKeyboardButton[][];
 }
 
@@ -120,4 +129,82 @@ interface SwitchInlineQueryChosenChat {
   allow_bot_chats?: boolean | undefined;
   allow_group_chats?: boolean | undefined;
   allow_channel_chats?: boolean | undefined;
+}
+
+export interface EditMessageTextOptions extends EditMessageCaptionOptions {
+  parse_mode?: ParseMode | undefined;
+  disable_web_page_preview?: boolean | undefined;
+  text: string;
+}
+
+interface EditMessageCaptionOptions extends EditMessageReplyMarkupOptions {
+  reply_markup?: InlineKeyboardMarkup | undefined;
+  parse_mode?: ParseMode | undefined;
+  caption_entities?: MessageEntity[] | undefined;
+}
+
+interface EditMessageReplyMarkupOptions {
+  chat_id?: ChatId | undefined;
+  message_id?: number | undefined;
+  inline_message_id?: string | undefined;
+}
+
+export type ChatId = number | string;
+
+export type ParseMode = 'Markdown' | 'MarkdownV2' | 'HTML';
+
+interface MessageEntity {
+  type: MessageEntityType;
+  offset: number;
+  length: number;
+  url?: string | undefined;
+  user?: TelegramUser | undefined;
+  language?: string | undefined;
+  custom_emoji_id?: string | undefined;
+}
+
+type MessageEntityType =
+  | 'mention'
+  | 'hashtag'
+  | 'cashtag'
+  | 'bot_command'
+  | 'url'
+  | 'email'
+  | 'phone_number'
+  | 'bold'
+  | 'italic'
+  | 'underline'
+  | 'strikethrough'
+  | 'code'
+  | 'pre'
+  | 'text_link'
+  | 'text_mention'
+  | 'spoiler'
+  | 'custom_emoji';
+
+interface LinkPreviewOptions {
+  is_disabled?: boolean;
+  url?: string;
+  prefer_small_media?: boolean;
+  prefer_large_media?: boolean;
+  show_above_text?: boolean;
+}
+
+interface ReplyParameters {
+  message_id: number;
+  chat_id?: ChatId;
+  allow_sending_without_reply?: boolean;
+  quote?: string;
+  quote_parse_mode?: ParseMode;
+  quote_entities?: MessageEntity[];
+  quote_position?: number;
+}
+
+interface TelegramUser {
+  id: number;
+  is_bot: boolean;
+  first_name: string;
+  last_name?: string | undefined;
+  username?: string | undefined;
+  language_code?: string | undefined;
 }

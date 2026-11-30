@@ -154,7 +154,7 @@ export default function Table<T extends Record<keyof T, React.ReactNode> = Recor
 				<table className={styles.table} style={{ gridTemplateColumns: gridTemplateColumns }} {...rest}>
 					<TableHeader>
 						<TableRow>{headers}</TableRow>
-						<TableRow>{searchRow}</TableRow>
+						{searchRow && <TableRow>{searchRow}</TableRow>}
 					</TableHeader>
 					{items.length > 0 && <TableBody>{items}</TableBody>}
 				</table>

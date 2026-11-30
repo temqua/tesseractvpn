@@ -19,6 +19,8 @@ import { TelegramModule } from './entities/telegram/telegram.module';
 import { DatabaseModule } from './database.module';
 import { BotDeliveredMessagesModule } from './entities/bot-delivered-messages/bot-delivered-messages.module';
 import { ReferralTransactionsModule } from './entities/referral-transactions/referral-transactions.module';
+import { SettingsModule } from './entities/settings/settings.module';
+import { UserSettingsModule } from './entities/user-settings/user-settings.module';
 
 @Module({
   imports: [
@@ -40,6 +42,8 @@ import { ReferralTransactionsModule } from './entities/referral-transactions/ref
     DatabaseModule,
     BotDeliveredMessagesModule,
     ReferralTransactionsModule,
+    SettingsModule,
+    UserSettingsModule,
   ],
   providers: [
     {

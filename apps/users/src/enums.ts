@@ -81,6 +81,7 @@ export enum VPNUserCommand {
 	ShowMenu = 'sm',
 	UnassignKey = 'uask',
 	UserPay = 'up',
+	UserPaid = 'upd',
 	UserReferralPay = 'urp',
 }
 
