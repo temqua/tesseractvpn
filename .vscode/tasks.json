@@ -149,6 +149,14 @@
 			],
 			"group": "build",
 			"label": "tsc: build - apps/backups/tsconfig.json"
+		},
+		{
+			"type": "npm",
+			"script": "migrate:deploy",
+			"path": "apps/api",
+			"problemMatcher": [],
+			"label": "npm: migrate:deploy - apps/api",
+			"detail": "prisma migrate deploy"
 		}
 	]
 }

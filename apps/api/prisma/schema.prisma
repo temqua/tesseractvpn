@@ -49,7 +49,7 @@ model User {
   messageDeliveries    MessageDelivery[]
   referrerTransactions ReferralTransaction[] @relation("ReferrerTransactionsToReferrer")
   referredTransactions ReferralTransaction[] @relation("ReferrerTransactionsToReferred")
-  settings              UserSetting[]
+  settings             UserSetting[]
 
   @@map("users")
 }
@@ -164,7 +164,7 @@ model Setting {
   key       String      @id
   value     String
   type      SettingType @default(STRING)
-  updatedAt DateTime    @updatedAt @map("updated_at")
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at")
 
   @@map("settings")
 }
@@ -174,7 +174,7 @@ model UserSetting {
   key       String
   value     String
   type      SettingType @default(STRING)
-  updatedAt DateTime    @updatedAt @map("updated_at")
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at")
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, key])

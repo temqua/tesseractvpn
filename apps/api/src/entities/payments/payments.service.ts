@@ -30,6 +30,7 @@ import { UserSettingsService } from '../user-settings/user-settings.service';
 import { StartPaymentDto } from './dto/start-payment.dto';
 import { CmdCode, VPNUserCommand } from '../../enums';
 const YOOKASSA_ENABLED_SETTING = 'yookassaEnabled';
+const YOOKASSA_USE_TEST = 'useYookassaTest';
 @Injectable()
 export class PaymentsService {
   constructor(
@@ -367,10 +368,15 @@ export class PaymentsService {
 
   async checkout(id: string) {
     const payment = await this.findOne(id);
+    const useYookassaTestSetting = await this.userSettingsService.getValue(
+      payment.user.id,
+      YOOKASSA_USE_TEST,
+    );
+    const useTestYookassa = useYookassaTestSetting === 'true';
     return await this.yookassaClient.checkout(
       payment.amount,
       payment.id,
-      env.APP_ENV !== 'production',
+      env.APP_ENV !== 'production' || useTestYookassa,
     );
   }
 

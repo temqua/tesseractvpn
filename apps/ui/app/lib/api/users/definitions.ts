@@ -110,6 +110,7 @@ export interface IUpdateUserDto {
 	price?: number;
 	referrerId?: number | null;
 	devices?: Device[];
+	password?: string;
 	subLink?: string | null;
 	rwLink?: string | null;
 	rwUsername?: string | null;

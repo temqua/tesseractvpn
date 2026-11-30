@@ -1,5 +1,5 @@
 'use client';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from './button';
 import styles from './header.module.css';
@@ -37,6 +37,13 @@ export default function Header() {
 				>
 					{darkTheme ? <Sun /> : <Moon />}
 				</Button>
+				<Link
+					href="/profile"
+					aria-label="Edit user"
+					className="inline-flex size-8 items-center justify-center rounded-lg border border-transparent transition-colors hover:bg-muted"
+				>
+					<User className="size-4" />
+				</Link>
 				<Link href={'/logout'}>➜] LOGOUT</Link>
 			</div>
 		</header>
