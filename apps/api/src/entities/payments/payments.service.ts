@@ -116,7 +116,7 @@ export class PaymentsService {
     );
   }
 
-  async handleHook(dto: IYooKassaWebHook, test = false) {
+  handleHook(dto: IYooKassaWebHook, test = false) {
     if (env.LOG_HOOKS) {
       this.logger.log(dto);
     }
@@ -128,15 +128,22 @@ export class PaymentsService {
           `No data in dto.object.metadata.id. Actual value: ${dto.object.metadata?.id}`,
         );
       }
-      const approved = await this.approve(paymentId, true);
-      if (approved && !test) {
-        return await this.process(paymentId, {
-          nalog: !test && env.APP_ENV === 'production',
-          dependants: true,
+      try {
+        this.approve(paymentId, true).then((approved) => {
+          if (approved && !test) {
+            this.process(paymentId, {
+              nalog: !test && env.APP_ENV === 'production',
+              dependants: true,
+            });
+          }
         });
+      } catch (err) {
+        this.logger.error(
+          `Error in yookassa hook ${err}. dto: ${JSON.stringify(dto)}`,
+        );
       }
     }
-    return JSON.stringify(dto);
+    return {};
   }
 
   async init(dto: PaymentInitDto) {
