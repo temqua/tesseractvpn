@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Logger,
   Param,
   Patch,
@@ -95,6 +97,7 @@ export class PaymentsController {
   @IsPublic()
   @ApiOperation({ summary: 'Webhook ЮKassa' })
   @Post('/webhook')
+  @HttpCode(HttpStatus.OK)
   async hook(@Body() dto: IYooKassaWebHook) {
     return await this.paymentsService.handleHook(dto);
   }
@@ -102,6 +105,7 @@ export class PaymentsController {
   @IsPublic()
   @ApiOperation({ summary: 'Тестовый webhook ЮKassa' })
   @Post('/webhook-test')
+  @HttpCode(HttpStatus.OK)
   async hookTest(@Body() dto: IYooKassaWebHook) {
     return await this.paymentsService.handleHook(dto, true);
   }
@@ -113,12 +117,14 @@ export class PaymentsController {
   }
 
   @Post('/approve/:id')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Подтвердить платёж' })
   async approve(@Param('id') id: string, @Body() dto: PaymentApproveDto) {
     return await this.paymentsService.approve(id, dto.notify);
   }
 
   @Post('/process/:id')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Обработать платёж' })
   async process(@Param('id') id: string, @Body() body: IPaymentProcessDto) {
     return await this.paymentsService.process(id, body);
