@@ -29,6 +29,7 @@ import { YookassaClient } from './yookassa.client';
 import { UserSettingsService } from '../user-settings/user-settings.service';
 import { StartPaymentDto } from './dto/start-payment.dto';
 import { CmdCode, VPNUserCommand } from '../../enums';
+import { getUserKeyboard } from '../telegram/telegram.buttons';
 const YOOKASSA_ENABLED_SETTING = 'yookassaEnabled';
 const YOOKASSA_USE_TEST = 'useYookassaTest';
 @Injectable()
@@ -249,6 +250,7 @@ export class PaymentsService {
       try {
         notified = await this.telegramBotService.sendMessage(messg, {
           chat_id: Number(payment.user.telegramId),
+          reply_markup: getUserKeyboard(lang),
         });
       } catch (err) {
         this.logger.error(`${err}`);

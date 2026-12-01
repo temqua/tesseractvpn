@@ -4,6 +4,7 @@ pnpm-lock.yaml
 yarn.lock
 bun.lock
 bun.lockb
+next-env.d.ts
 
 # Miscellaneous
 apps/site/
