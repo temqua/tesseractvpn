@@ -20,7 +20,6 @@ import { IYooKassaWebHook, WebhookEventEnum } from './yookassa.definitions';
 import { NalogService } from '../nalog/nalog.service';
 import { RemnawaveService } from '../remnawave/remnawave.service';
 import { TelegramBotService } from '../telegram/telegram.bot.service';
-import { TelegramJobsService } from '../telegram/telegram.jobs.service';
 import { dict } from '../../dict';
 import { PaymentStatus } from '@prisma/client';
 import { IChildResult, IPaymentProcessResultDto } from './payments.types';
@@ -30,6 +29,7 @@ import { UserSettingsService } from '../user-settings/user-settings.service';
 import { StartPaymentDto } from './dto/start-payment.dto';
 import { CmdCode, VPNUserCommand } from '../../enums';
 import { getUserKeyboard } from '../telegram/telegram.buttons';
+import { TelegramPaymentsService } from '../telegram/telegram.payments.service';
 const YOOKASSA_ENABLED_SETTING = 'yookassaEnabled';
 const YOOKASSA_USE_TEST = 'useYookassaTest';
 @Injectable()
@@ -40,7 +40,7 @@ export class PaymentsService {
     private plansService: PlansService,
     private nalogService: NalogService,
     private remnawaveService: RemnawaveService,
-    private telegramJobsService: TelegramJobsService,
+    private telegramPaymentsService: TelegramPaymentsService,
     private telegramBotService: TelegramBotService,
     private yookassaClient: YookassaClient,
     private userSettingsService: UserSettingsService,
@@ -189,15 +189,15 @@ export class PaymentsService {
       const successMessage = `Платёж ${payment.id} количеством ${payment.amount} рублей на ${payment.monthsCount} месяцев был успешно подтверждён для пользователя ${payment.user.username}.
 Новая дата истечения срока ${payment.expiresOn ? formatDate(payment.expiresOn) : 'null'}.`;
       this.logger.log(successMessage);
-      await this.telegramJobsService.sendMessage(successMessage);
-      this.telegramJobsService.sendMessage(
+      await this.telegramPaymentsService.sendMessage(successMessage);
+      this.telegramPaymentsService.sendMessage(
         `ID платежа: \`${payment.id.replace(/[-.*#_]/g, (match) => `\\${match}`)}\``,
         {
           parse_mode: 'MarkdownV2',
         },
       );
     } else {
-      this.telegramJobsService.sendMessage(`Платёж ${id} не подтверждён!`);
+      this.telegramPaymentsService.sendMessage(`Платёж ${id} не подтверждён!`);
     }
     return result;
   }
@@ -227,16 +227,16 @@ export class PaymentsService {
         });
         active = result.active;
         if (!result) {
-          this.telegramJobsService.sendMessage(
+          this.telegramPaymentsService.sendMessage(
             `Ошибка при активации юзера ${payment.user.username}. Не вернулся результат из this.usersService.update`,
           );
         } else if (!result.active) {
-          this.telegramJobsService.sendMessage(
+          this.telegramPaymentsService.sendMessage(
             `Ошибка при активации юзера ${payment.user.username}. Вернулся result.active false`,
           );
         }
       } catch (err) {
-        this.telegramJobsService.sendMessage(
+        this.telegramPaymentsService.sendMessage(
           `Ошибка при активации юзера ${payment.user.username} ${err}`,
         );
       }
@@ -269,7 +269,7 @@ export class PaymentsService {
       } catch (err) {
         const ms = `Request to remnawave failed ${err}`;
         this.logger.error(ms);
-        this.telegramJobsService.sendMessage(ms);
+        this.telegramPaymentsService.sendMessage(ms);
       }
     }
     if (params.nalog && !isLocal) {
@@ -302,15 +302,15 @@ export class PaymentsService {
         if (!childResult.id) {
           const errMessage = `По непредвиденным обстоятельствам платеж для дочернего пользователя ${dep.username} не был создан`;
           this.logger.error(errMessage);
-          this.telegramJobsService.sendMessage(errMessage);
+          this.telegramPaymentsService.sendMessage(errMessage);
           dependants.push(current);
           continue;
         }
         const successMessage = `Платёж на ${payment.monthsCount} месяцев был успешно обработан для пользователя ${dep.username} (${dep.id}) дочернего от ${payment.user.username} (${payment.user.id}). 
 Новая дата истечения срока ${formatDate(payment.expiresOn as Date)}`;
         this.logger.log(successMessage);
-        await this.telegramJobsService.sendMessage(successMessage);
-        this.telegramJobsService.sendMessage(
+        await this.telegramPaymentsService.sendMessage(successMessage);
+        this.telegramPaymentsService.sendMessage(
           `ID платежа: \`${childResult.id.replace(/[-.*#_]/g, (match) => `\\${match}`)}\``,
           {
             parse_mode: 'MarkdownV2',
@@ -323,7 +323,7 @@ export class PaymentsService {
             });
             current.active = Boolean(childUpdateResult.active);
           } catch (err) {
-            this.telegramJobsService.sendMessage(
+            this.telegramPaymentsService.sendMessage(
               `Ошибка при активации юзера ${childResult.user.username} ${err}`,
             );
           }
@@ -341,7 +341,7 @@ export class PaymentsService {
             current.renewed = false;
             const ms = `Request to remnawave failed ${err}`;
             this.logger.error(ms);
-            this.telegramJobsService.sendMessage(ms);
+            this.telegramPaymentsService.sendMessage(ms);
           }
         }
         dependants.push(current);
@@ -364,17 +364,17 @@ export class PaymentsService {
       if (!paymentId) {
         const errMessage = `Ошибка! При добавлении налога за пользователя ${username} не получен ID операции`;
         this.logger.error(errMessage);
-        this.telegramJobsService.sendMessage(errMessage);
+        this.telegramPaymentsService.sendMessage(errMessage);
       } else {
         const successMessage = `Налог успешно добавлен за пользователя ${username}. ID: ${paymentId}`;
         this.logger.log(successMessage);
-        this.telegramJobsService.sendMessage(successMessage);
+        this.telegramPaymentsService.sendMessage(successMessage);
         success = true;
       }
     } catch (err) {
       const errMessage = `Ошибка при добавлении налога для пользователя ${username}: ${err}`;
       this.logger.error(errMessage);
-      this.telegramJobsService.sendMessage(errMessage);
+      this.telegramPaymentsService.sendMessage(errMessage);
     }
     return success;
   }
