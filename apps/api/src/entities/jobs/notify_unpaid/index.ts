@@ -114,5 +114,8 @@ export class NotifyUnpaidJob implements Job {
         }
       }
     }
+
+    this.telegramJobsService.sendMessage('NotifyUnpaidJob executed');
+    this.logger.log('NotifyUnpaidJob executed');
   }
 }

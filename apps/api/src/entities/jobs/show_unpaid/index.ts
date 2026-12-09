@@ -121,5 +121,8 @@ have to pay soon.`,
     if (!oldtimers.length) {
       await this.telegramJobsService.sendMessage('All users paid the bills 👍');
     }
+
+    this.telegramJobsService.sendMessage('ShowUnpaidJob executed');
+    this.logger.log('ShowUnpaidJob executed');
   }
 }

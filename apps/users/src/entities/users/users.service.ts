@@ -1691,7 +1691,7 @@ ${dict.payment_through[lang]} @tesseract\\_users\\_bot`;
 		try {
 			const user = await this.client.getById(Number(context.id));
 			const result = await bot.sendMessage(user.telegramId, message.text);
-			
+
 			this.client.captureDelivery(user.id, message.text);
 		} catch (err) {
 			bot.sendMessage(message.chat.id, `Ошибка во время отправки сообщения пользователя ${err}`);

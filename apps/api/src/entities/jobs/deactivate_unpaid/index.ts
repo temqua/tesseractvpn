@@ -13,7 +13,7 @@ export class DeactivateUnpaidJob implements Job {
 
   constructor(
     private databaseService: DatabaseService,
-    private telegramService: TelegramJobsService,
+    private telegramJobsService: TelegramJobsService,
   ) {}
 
   private portMap = {
@@ -82,12 +82,12 @@ export class DeactivateUnpaidJob implements Job {
     for (const user of updated) {
       const deactivatedMsg = `User ${user.username} has been deactivated`;
       this.logger.log(deactivatedMsg);
-      this.telegramService.sendMessage(deactivatedMsg);
+      this.telegramJobsService.sendMessage(deactivatedMsg);
     }
     for (const user of deactivatedChildren) {
       const deactivatedMsg = `User ${user.username} has been deactivated`;
       this.logger.log(deactivatedMsg);
-      this.telegramService.sendMessage(deactivatedMsg);
+      this.telegramJobsService.sendMessage(deactivatedMsg);
     }
     for (const user of usersWithKeys) {
       for (const key of user.servers) {
@@ -102,11 +102,11 @@ export class DeactivateUnpaidJob implements Job {
             if (response.ok) {
               const okMessage = `${result}: ${key.protocol} key ${key.username} on server ${key.server.url} port ${this.portMap[key.protocol]} for user ${user.username} has been successfully deleted ${response.status} ${response.statusText}`;
               this.logger.log(okMessage);
-              this.telegramService.sendMessage(okMessage);
+              this.telegramJobsService.sendMessage(okMessage);
             } else {
               const errMessage = `${key.protocol} key ${key.username} on ${key.server.url} for user ${user.username} deletion failed. Response: ${result}. Status: ${response.status} ${response.statusText}`;
               this.logger.error(errMessage);
-              this.telegramService.sendMessage(errMessage);
+              this.telegramJobsService.sendMessage(errMessage);
             }
           }
           await this.databaseService.client.serversUsers.delete({
@@ -121,7 +121,7 @@ export class DeactivateUnpaidJob implements Job {
         }
       }
     }
-    this.telegramService.sendMessage('DeactivateUnpaidJob executed');
+    this.telegramJobsService.sendMessage('DeactivateUnpaidJob executed');
     this.logger.log('DeactivateUnpaidJob executed');
   }
 
