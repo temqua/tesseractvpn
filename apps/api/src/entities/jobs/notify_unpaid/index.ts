@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { differenceInDays } from 'date-fns';
 import { TelegramJobsService } from '../../../entities/telegram/telegram.jobs.service';
 import { dict } from '../../../dict';
@@ -6,6 +7,7 @@ import { TelegramBotService } from '../../../entities/telegram/telegram.bot.serv
 import { DeliveredMessagesService } from '../../../entities/users/delivered-messages/delivered-messages.service';
 import { UsersService } from '../../../entities/users/users.service';
 import { Job } from '../jobs.definitions';
+import { delay } from '../../../utils';
 @Injectable()
 export class NotifyUnpaidJob implements Job {
   private readonly logger = new Logger(NotifyUnpaidJob.name);
@@ -18,6 +20,7 @@ export class NotifyUnpaidJob implements Job {
   ) {}
   TRIAL_PERIOD = 3;
 
+  @Cron(CronExpression.EVERY_DAY_AT_11AM)
   async execute(): Promise<void> {
     const oldtimersPromise = this.usersService.findAll({
       expiresAfterDays: this.TRIAL_PERIOD,
@@ -39,6 +42,8 @@ export class NotifyUnpaidJob implements Job {
     for (const user of oldtimers) {
       if (user.telegramId && !user.muted && user.payments.length) {
         try {
+          await delay(8000);
+
           const lang = user.languageCode ?? 'ru';
           const lastPaymentExpiresOn = user.payments[0].expiresOn;
           if (lastPaymentExpiresOn == null) {
@@ -53,7 +58,7 @@ export class NotifyUnpaidJob implements Job {
               ? dict.expired[lang](false)
               : dict.expiresAfter[lang](diff, false);
           const sent = await this.telegramBotService.sendMessage(msg, {
-            chat_id: user.telegramId,
+            chat_id: Number(user.telegramId),
           });
           if (sent) {
             const delivery = await this.deliveredMessagesService.create(
@@ -78,6 +83,8 @@ export class NotifyUnpaidJob implements Job {
     for (const user of trial) {
       if (user.telegramId && !user.muted) {
         try {
+          await delay(8000);
+
           const lang = user.languageCode ?? 'ru';
           const diff = differenceInDays(new Date(), user.createdAt);
           const msg: string =
@@ -85,7 +92,7 @@ export class NotifyUnpaidJob implements Job {
               ? dict.expired[lang](true)
               : dict.expiresAfter[lang](this.TRIAL_PERIOD - diff, true);
           const sent = await this.telegramBotService.sendMessage(msg, {
-            chat_id: user.telegramId,
+            chat_id: Number(user.telegramId),
           });
           if (sent) {
             const delivery = await this.deliveredMessagesService.create(

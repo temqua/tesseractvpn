@@ -22,7 +22,7 @@ export class DeactivateUnpaidJob implements Job {
     [VPNProtocol.WireGuard]: env.WG_RECEIVER_PORT,
   };
 
-  @Cron(CronExpression.EVERY_DAY_AT_10AM)
+  @Cron(CronExpression.EVERY_DAY_AT_3PM)
   async execute() {
     const usersWithKeys = await this.databaseService.client.user.findMany({
       where: {

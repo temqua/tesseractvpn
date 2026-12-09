@@ -66,3 +66,7 @@ export const formatDate = (
 ): string => {
   return format(date, dateFormat);
 };
+
+export function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
