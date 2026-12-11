@@ -5,4 +5,4 @@ COPY src/ ./src
 COPY prisma/ ./prisma
 RUN bun install --frozen-lockfile && bunx prisma generate && bun install --production
 
-CMD ["bun", "src/index.ts"]
+CMD ["bun", "src/commands/main.commands.ts"]

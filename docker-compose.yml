@@ -43,10 +43,24 @@ services:
             context: ./apps/ui
             dockerfile: ./Dockerfile
         image: tesseract-admin-ui
-        env_file: .env
+        env_file: .env.admin
         ports:
             - 3000:3000
         restart: always
+
+    tesseract-admin-bot:
+        container_name: tesseract-admin-bot
+        build:
+            context: ./apps/users
+            dockerfile: ./Dockerfile.admin
+        image: tesseract-admin-bot
+        env_file: .env.admin.bot
+        ports:
+            - 4001:4001
+        restart: always
+        networks:
+            - tesseract-network
+                    
 networks:
     tesseract-network:
         external: true
