@@ -10,6 +10,7 @@ import {
 	BoolFieldState,
 	CmdCode,
 	CommandScope,
+	PaymentStatus,
 	UpdateUserPropsMap,
 	UserRequest,
 	VPNUserCommand,
@@ -41,7 +42,6 @@ import {
 } from './users.buttons';
 import { UsersClient } from './users.client';
 import {
-	CreatePasarguardUserParams,
 	CreateUserDto,
 	User,
 	UserCreateCommandContext,
@@ -252,19 +252,23 @@ export class UsersService {
 			if (payerId) {
 				const parent = await this.client.getById(payerId);
 				if (parent) {
-					if (parent.dependants.length >= 4 && parent.payments.length) {
-						const lastPayment = parent.payments[0];
+					const succeededPayments = parent.payments.filter(
+						payment => payment.status === PaymentStatus.SUCCEEDED,
+					);
+					if (parent.dependants.length >= 4 && succeededPayments.length) {
+						const lastPaidPayment = succeededPayments[0];
 						const payment = await this.paymentsClient.create({
 							amount: 0,
-							expiresOn: lastPayment?.expiresOn,
-							monthsCount: lastPayment.monthsCount,
-							parentPaymentId: lastPayment.id,
-							planId: lastPayment.planId,
+							expiresOn: lastPaidPayment.expiresOn,
+							monthsCount: lastPaidPayment.monthsCount,
+							parentPaymentId: lastPaidPayment.id,
+							planId: lastPaidPayment.planId,
 							userId: newUser.id,
+							status: PaymentStatus.SUCCEEDED,
 						});
 						await bot.sendMessage(
 							chatId,
-							`Successfully added payment ${payment?.id} for new user ${newUser.username}. Parent payment: ${lastPayment.id} with amount ${lastPayment.amount}`,
+							`Successfully added payment ${payment?.id} for new user ${newUser.username}. Parent payment: ${lastPaidPayment.id} with amount ${lastPaidPayment.amount}`,
 						);
 					}
 				}
@@ -699,8 +703,9 @@ export class UsersService {
 		// 	createdAt: parseISO(u.createdAt),
 		// }));
 		for (const user of oldtimers) {
-			if (user.payments.length) {
-				const lastPayment = user.payments[0];
+			const succeededPayments = user.payments.filter(payment => payment.status === PaymentStatus.SUCCEEDED);
+			if (succeededPayments.length) {
+				const lastPayment = succeededPayments[0];
 				await bot.sendMessage(
 					message.chat.id,
 					`User ${user.username.replace(/[-.*#_]/g, match => `\\${match}`)} \\(ID ${user.id}\\) last payment UUID \`${lastPayment.id}\`
@@ -840,9 +845,11 @@ currently have a trial period `,
 			createdAt: parseISO(u.createdAt),
 		}));
 		for (const user of oldtimers) {
-			if (user.telegramId && !user.muted && user.payments.length) {
+			const succeededPayments = user.payments.filter(payment => payment.status === PaymentStatus.SUCCEEDED);
+			if (succeededPayments.length && user.telegramId && !user.muted) {
+				const lastPaidPayment = succeededPayments[0];
 				try {
-					const lastPaymentExpiresOn = parseISO(user.payments[0].expiresOn);
+					const lastPaymentExpiresOn = parseISO(lastPaidPayment.expiresOn);
 					const diff = differenceInDays(lastPaymentExpiresOn, new Date());
 					const msg =
 						diff <= 0
@@ -935,86 +942,6 @@ currently have a trial period `,
 			});
 		} catch (err) {
 			logger.error(err);
-		}
-	}
-
-	// async createSubscription(message: Message, from: TGUser) {
-	// 	this.log('createSubscription');
-	// 	const lang = from?.is_bot ? 'ru' : from?.language_code;
-	// 	try {
-	// 		await bot.editMessageText(dict.creating_sub[lang], {
-	// 			message_id: message.message_id,
-	// 			chat_id: message.chat.id,
-	// 			reply_markup: getUserKeyboard(lang),
-	// 		});
-	// 	} catch (err) {
-	// 		logger.error(err);
-	// 	}
-	// 	const user = await this.client.getByTelegramId(message.chat.id.toString());
-	// 	const expiresOn = user?.payments.length ? user?.payments[0].expiresOn : undefined;
-	// 	const result = await this.createRWUser(user.username, user.id);
-	// 	if (result) {
-	// 	} else {
-	// 		await bot.editMessageText(dict.createSubError[lang], {
-	// 			message_id: message.message_id,
-	// 			chat_id: message.chat.id,
-	// 			reply_markup: getUserKeyboard(lang),
-	// 		});
-	// 	}
-	// 	await this.createPasarguardUser({
-	// 		message,
-	// 		user,
-	// 		from,
-	// 		expiresOn,
-	// 	});
-	// }
-
-	async createSubscriptionAdmin(message: Message, context: UsersContext) {
-		this.log('createSubscriptionAdmin');
-		const lang = 'ru';
-		await bot.sendMessage(message.chat.id, dict.creating_sub[lang]);
-		const user = await this.client.getById(Number(context.id));
-		const expiresOn = user.payments.length ? user.payments[0].expiresOn : undefined;
-		const result = await this.createPasarguardUser({
-			message,
-			user,
-			isAdmin: true,
-			expiresOn,
-		});
-
-		await this.sendNewUserMenu(message.chat.id, result.user);
-	}
-
-	async deleteSubscriptionAdmin(message: Message, context: UsersContext) {
-		this.log('deleteSubscriptionAdmin');
-		const lang = 'ru';
-		const msg = await bot.sendMessage(message.chat.id, dict.deleting_sub[lang]);
-
-		const user = await this.client.getById(Number(context.id));
-		try {
-			const result = await this.pasarguardService.deleteUser(user.pasarguardUsername);
-			if (result.success) {
-				const updated = await this.client.update(user.id, {
-					subLink: null,
-					pasarguardUsername: null,
-					pasarguardId: null,
-				});
-				await bot.editMessageText(dict.deleted_sub[lang], {
-					message_id: msg.message_id,
-					chat_id: message.chat.id,
-				});
-				await this.sendNewUserMenu(message.chat.id, updated);
-			} else {
-				await bot.editMessageText(result.error, {
-					message_id: msg.message_id,
-					chat_id: message.chat.id,
-				});
-			}
-		} catch (error) {
-			await bot.editMessageText(`Ошибка удаления ${error.message}`, {
-				message_id: msg.message_id,
-				chat_id: message.chat.id,
-			});
 		}
 	}
 
@@ -2076,50 +2003,6 @@ Created At: ${formatDate(user.createdAt)}\n`;
 			);
 		}
 		return userInfo;
-	}
-
-	private async createPasarguardUser(params: CreatePasarguardUserParams) {
-		const { message, user, from, isAdmin = false } = params;
-		const lang = from?.is_bot || !from ? 'ru' : from?.language_code;
-		const newPasarguardUser = await this.pasarguardService.createUser(`${user.username}_${user.id}`, {
-			isNew: params.isNew,
-			expiresOn: params.expiresOn,
-		});
-		if (newPasarguardUser) {
-			const successMessage = `Пользователь ${newPasarguardUser.username} успешно создан в Pasarguard.`;
-			logger.success(successMessage);
-			if (isAdmin) {
-				await bot.sendMessage(env.ADMIN_USER_ID, successMessage);
-			} else {
-				await bot.sendMessage(
-					message.chat.id,
-					`\`${env.PASARGUARD_ROOT}${newPasarguardUser.subscription_url.replace(/[-.*#_=()]/g, match => `\\${match}`)}\``,
-					{
-						parse_mode: 'MarkdownV2',
-					},
-				);
-			}
-
-			if (!isAdmin) {
-				await this.showSubGuide(message, from);
-			}
-			const updated = await this.client.update(user.id, {
-				subLink: newPasarguardUser.subscription_url,
-				pasarguardUsername: newPasarguardUser.username,
-				pasarguardId: newPasarguardUser.id,
-			});
-			return {
-				user: updated,
-				pgUser: newPasarguardUser,
-			};
-		} else {
-			await bot.editMessageText(dict.createSubError[lang], {
-				message_id: message.message_id,
-				chat_id: message.chat.id,
-				reply_markup: getUserKeyboard(lang),
-			});
-			return null;
-		}
 	}
 
 	private async getPaymentString(user: VPNUser, lang: string, showCards = true) {

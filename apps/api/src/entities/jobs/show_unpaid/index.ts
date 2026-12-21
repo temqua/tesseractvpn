@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Job } from '../jobs.definitions';
-import { UsersService } from '../../../entities/users/users.service';
-import { TelegramJobsService } from '../../../entities/telegram/telegram.jobs.service';
-import { TelegramBotService } from '../../../entities/telegram/telegram.bot.service';
-import { formatDate } from '../../../utils';
-import { InlineKeyboardButton } from '../../../entities/telegram/telegram.definitions';
-import { CmdCode, CommandScope, VPNUserCommand } from '../../../enums';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { PaymentStatus } from '@prisma/client';
+import { TelegramBotService } from '../../../entities/telegram/telegram.bot.service';
+import { InlineKeyboardButton } from '../../../entities/telegram/telegram.definitions';
+import { TelegramJobsService } from '../../../entities/telegram/telegram.jobs.service';
+import { UsersService } from '../../../entities/users/users.service';
+import { CmdCode, CommandScope, VPNUserCommand } from '../../../enums';
+import { formatDate } from '../../../utils';
+import { Job } from '../jobs.definitions';
 
 @Injectable()
 export class ShowUnpaidJob implements Job {
@@ -39,15 +40,12 @@ export class ShowUnpaidJob implements Job {
     const oldtimers = fetchedUsers.data;
     const trialUsers = fetchedTrial.data;
     for (const user of oldtimers) {
-      if (user.payments.length) {
+      const succeededPayments = user.payments.filter(
+        (p) => p.status === PaymentStatus.SUCCEEDED,
+      );
+      if (succeededPayments.length) {
         try {
-          const lastPayment = user.payments[0];
-          if (!lastPayment) {
-            await this.telegramJobsService.sendMessage(
-              `Для пользователя ${user.id} ${user.username} нет даты последнего платежа ${user.payments[0].id}`,
-            );
-            continue;
-          }
+          const lastPayment = succeededPayments[0];
           await this.telegramBotService.sendMessage(
             `User ${user.username.replace(/[-.*#_]/g, (match) => `\\${match}`)} \\(ID ${user.id}\\) last payment UUID \`${lastPayment.id}\`
 	Payment Date: ${formatDate(lastPayment.paymentDate).replace(/[-.*#_]/g, (match) => `\\${match}`)}

@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Payment, Prisma, User, VPNProtocol } from '@prisma/client';
+import {
+  Payment,
+  PaymentStatus,
+  Prisma,
+  User,
+  VPNProtocol,
+} from '@prisma/client';
 import { addDays, subDays } from 'date-fns';
 import { DatabaseService } from '../../database.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -135,6 +141,7 @@ export class UsersRepository {
     if (dto.expiresAfterDays !== undefined) {
       where.payments = {
         none: {
+          status: PaymentStatus.SUCCEEDED,
           expiresOn: { gt: addDays(new Date(), Number(dto.expiresAfterDays)) },
         },
       };
@@ -612,6 +619,7 @@ export class UsersRepository {
     return await this.databaseService.client.payment.findFirst({
       where: {
         userId,
+        status: PaymentStatus.SUCCEEDED,
       },
       orderBy: {
         paymentDate: 'desc',

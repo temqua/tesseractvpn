@@ -1,5 +1,4 @@
 import { Device, UserRole, VPNProtocol, VpnServer } from '@prisma/client';
-import { Message, User as TGUser } from 'node-telegram-bot-api';
 import { CmdCode, UpdateUserPropsMap, VPNUserCommand } from '../../enums';
 import { Payment } from '../payments/payments.types';
 import { ReferralTransaction } from '../referral-transactions/referral-transactions.types';
@@ -35,15 +34,6 @@ export interface UserUpdateCommandContext extends UsersContext {
 	prop?: keyof User;
 	chatId: number;
 	setNull?: boolean;
-}
-
-export interface CreatePasarguardUserParams {
-	message: Message;
-	user: User;
-	from?: TGUser;
-	isAdmin?: boolean;
-	isNew?: boolean;
-	expiresOn?: string;
 }
 
 export interface CreateUserDto {

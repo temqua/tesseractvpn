@@ -8,6 +8,7 @@ import { DeliveredMessagesService } from '../../../entities/users/delivered-mess
 import { UsersService } from '../../../entities/users/users.service';
 import { Job } from '../jobs.definitions';
 import { delay } from '../../../utils';
+import { PaymentStatus } from '@prisma/client';
 @Injectable()
 export class NotifyUnpaidJob implements Job {
   private readonly logger = new Logger(NotifyUnpaidJob.name);
@@ -40,15 +41,18 @@ export class NotifyUnpaidJob implements Job {
     const oldtimers = fetchedUsers.data;
     const trial = fetchedTrial.data;
     for (const user of oldtimers) {
-      if (user.telegramId && !user.muted && user.payments.length) {
+      const succeededPayments = user.payments.filter(
+        (p) => p.status === PaymentStatus.SUCCEEDED,
+      );
+      if (user.telegramId && !user.muted && succeededPayments.length) {
         try {
           await delay(8000);
 
           const lang = user.languageCode ?? 'ru';
-          const lastPaymentExpiresOn = user.payments[0].expiresOn;
+          const lastPaymentExpiresOn = succeededPayments[0].expiresOn;
           if (lastPaymentExpiresOn == null) {
             this.telegramJobsService.sendMessage(
-              `Для пользователя ${user.id} ${user.username} нет даты последнего платежа ${user.payments[0].id}`,
+              `Для пользователя ${user.id} ${user.username} нет даты последнего платежа ${succeededPayments[0].id}`,
             );
             continue;
           }

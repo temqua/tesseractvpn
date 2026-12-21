@@ -60,7 +60,7 @@ services:
         restart: always
         networks:
             - tesseract-network
-                    
+
 networks:
     tesseract-network:
         external: true

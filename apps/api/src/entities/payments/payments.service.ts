@@ -122,8 +122,16 @@ export class PaymentsService {
       this.logger.log(dto);
     }
 
+    const paymentId = dto.object.metadata?.id;
+    if (dto.event === WebhookEventEnum.PaymentCanceled && paymentId) {
+      void this.repository.cancelIfPending(paymentId).catch((err) => {
+        this.logger.error(
+          `Error cancelling yookassa payment ${paymentId}: ${err}`,
+        );
+      });
+    }
+
     if (dto.event === WebhookEventEnum.PaymentSucceeded) {
-      const paymentId = dto.object.metadata?.id;
       if (!paymentId) {
         throw new InternalServerErrorException(
           `No data in dto.object.metadata.id. Actual value: ${dto.object.metadata?.id}`,
@@ -154,11 +162,16 @@ export class PaymentsService {
     ]);
     let startPoint = new Date();
     if (user?.payments?.length) {
-      const lastPayment = user.payments[0];
-      if (lastPayment.expiresOn) {
-        const expiresOnLastPayment = new Date(lastPayment.expiresOn);
-        if (expiresOnLastPayment > new Date()) {
-          startPoint = expiresOnLastPayment;
+      const succeededPayments = user.payments.filter(
+        (payment) => payment.status === PaymentStatus.SUCCEEDED,
+      );
+      if (succeededPayments.length) {
+        const lastPaidPayment = succeededPayments[0];
+        if (lastPaidPayment.expiresOn) {
+          const expiresOnLastPayment = new Date(lastPaidPayment.expiresOn);
+          if (expiresOnLastPayment > new Date()) {
+            startPoint = expiresOnLastPayment;
+          }
         }
       }
     }
@@ -399,13 +412,17 @@ export class PaymentsService {
       throw new NotFoundException(`Telegram user ${dto.userId} not found`);
     }
 
-    const payment = await this.init({ userId: dto.userId, planId: dto.planId });
     const lang = user.languageCode === 'en' ? 'en' : 'ru';
     const yookassaEnabledSetting = await this.userSettingsService.getValue(
       dto.userId,
       YOOKASSA_ENABLED_SETTING,
     );
     const isYookassaEnabled = yookassaEnabledSetting === 'true';
+    if (isYookassaEnabled) {
+      await this.repository.cancelPendingYookassaByUserId(dto.userId);
+    }
+
+    const payment = await this.init({ userId: dto.userId, planId: dto.planId });
     if (isYookassaEnabled) {
       const response = await this.checkout(payment.id);
       if (typeof response.id === 'string') {

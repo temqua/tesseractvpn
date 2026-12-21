@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { PaymentStatus } from '@prisma/client';
 import env from '../../env';
 import { exportToSheet, generateDownloadLink, getQRLink } from '../../utils';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -127,8 +128,11 @@ export class UsersService {
       throw new NotFoundException(`User with id ${userId} not found`);
     }
 
-    const expiresOn = user?.payments.length
-      ? user?.payments[0].expiresOn
+    const succeededPayments = user.payments.filter(
+      (payment) => payment.status === PaymentStatus.SUCCEEDED,
+    );
+    const expiresOn = succeededPayments.length
+      ? (succeededPayments[0].expiresOn ?? undefined)
       : undefined;
     const result = await this.rwService.createUser(
       `${user?.username}_${user?.id}`,

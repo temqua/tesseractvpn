@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { VPNProtocol } from '@prisma/client';
+import { PaymentStatus, VPNProtocol } from '@prisma/client';
 import { subDays } from 'date-fns';
 import { DatabaseService } from '../../../database.service';
 import env from '../../../env';
@@ -48,6 +48,7 @@ export class DeactivateUnpaidJob implements Job {
         payerId: null,
         payments: {
           none: {
+            status: PaymentStatus.SUCCEEDED,
             expiresOn: {
               gt: subDays(new Date(), 10),
             },

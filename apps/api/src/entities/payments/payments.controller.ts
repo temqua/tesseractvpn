@@ -117,14 +117,12 @@ export class PaymentsController {
   }
 
   @Post('/approve/:id')
-  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Подтвердить платёж' })
   async approve(@Param('id') id: string, @Body() dto: PaymentApproveDto) {
     return await this.paymentsService.approve(id, dto.notify);
   }
 
   @Post('/process/:id')
-  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Обработать платёж' })
   async process(@Param('id') id: string, @Body() body: IPaymentProcessDto) {
     return await this.paymentsService.process(id, body);

@@ -544,12 +544,11 @@ ${this.formatPaymentProcessResult(processResult)}`,
 			}
 			this.params.set('user', user);
 			const prices = [user.price];
-			if (user.payments?.length) {
-				const lastPayment = user.payments[0];
-				if (lastPayment.amount !== user.price) {
-					prices.push(lastPayment.amount);
-				}
+			const succeededPayments = user.payments.filter(payment => payment.status === PaymentStatus.SUCCEEDED);
+			if (succeededPayments.length && succeededPayments[0].amount !== user.price) {
+				prices.push(succeededPayments[0].amount);
 			}
+
 			await bot.sendMessage(
 				chatId,
 				`Платёжная операция для пользователя ${user.username}. Введите количество денег в рублях, либо выберите из списка`,

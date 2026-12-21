@@ -105,6 +105,27 @@ export class PaymentsRepository {
     });
   }
 
+  async cancelPendingYookassaByUserId(userId: number) {
+    return await this.databaseService.client.payment.updateMany({
+      where: {
+        userId,
+        status: PaymentStatus.PENDING,
+        yookassaPaymentId: { not: null },
+      },
+      data: { status: PaymentStatus.CANCELLED },
+    });
+  }
+
+  async cancelIfPending(id: string) {
+    return await this.databaseService.client.payment.updateMany({
+      where: {
+        id,
+        status: PaymentStatus.PENDING,
+      },
+      data: { status: PaymentStatus.CANCELLED },
+    });
+  }
+
   async findPendingManualByIdPrefix(prefix: string) {
     return await this.databaseService.client.payment.findMany({
       where: {
