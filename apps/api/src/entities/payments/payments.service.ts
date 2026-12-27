@@ -122,9 +122,15 @@ export class PaymentsService {
       this.logger.log(dto);
     }
 
+    this.repository.saveYookassaNotification(dto).catch((err) => {
+      this.logger.error(
+        `Error saving yookassa notification ${dto.object?.id}: ${err}`,
+      );
+    });
+
     const paymentId = dto.object.metadata?.id;
     if (dto.event === WebhookEventEnum.PaymentCanceled && paymentId) {
-      void this.repository.cancelIfPending(paymentId).catch((err) => {
+      this.repository.cancelIfPending(paymentId).catch((err) => {
         this.logger.error(
           `Error cancelling yookassa payment ${paymentId}: ${err}`,
         );
@@ -138,14 +144,21 @@ export class PaymentsService {
         );
       }
       try {
-        this.approve(paymentId, true).then((approved) => {
-          if (approved && !test) {
-            this.process(paymentId, {
-              nalog: !test && !dto.object.test && env.APP_ENV === 'production',
-              dependants: true,
-            });
-          }
-        });
+        this.approve(paymentId, true)
+          .then((approved) => {
+            if (approved && !test) {
+              this.process(paymentId, {
+                nalog:
+                  !test && !dto.object.test && env.APP_ENV === 'production',
+                dependants: true,
+              });
+            }
+          })
+          .catch((err) => {
+            this.logger.error(
+              `Error in yookassa hook ${err}. dto: ${JSON.stringify(dto)}`,
+            );
+          });
       } catch (err) {
         this.logger.error(
           `Error in yookassa hook ${err}. dto: ${JSON.stringify(dto)}`,

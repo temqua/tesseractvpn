@@ -157,6 +157,14 @@
 			"problemMatcher": [],
 			"label": "npm: migrate:deploy - apps/api",
 			"detail": "prisma migrate deploy"
+		},
+		{
+			"type": "npm",
+			"script": "migrate:create",
+			"path": "apps/api",
+			"problemMatcher": [],
+			"label": "npm: migrate:create - apps/api",
+			"detail": "prisma migrate dev"
 		}
 	]
 }

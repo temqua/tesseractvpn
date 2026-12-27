@@ -70,9 +70,26 @@ model Payment {
   childPayments        Payment[]             @relation("PaymentToChildPayment")
   referralTransactions ReferralTransaction[] @relation("ReferrerTransactionsToPayment")
   status               PaymentStatus         @default(PENDING)
-  yookassaPaymentId    String?               @map(name: "yookassa_payment_id")
+  yookassaPaymentId    String?               @unique @map(name: "yookassa_payment_id")
+  yookassaNotifications YookassaNotification[]
 
   @@map("payments")
+}
+
+model YookassaNotification {
+  id            String   @id @default(uuid())
+  paymentId     String   @map(name: "payment_id")
+  payment       Payment  @relation(fields: [paymentId], references: [yookassaPaymentId], onDelete: Cascade)
+  event         String
+  status        String
+  amount        Decimal
+  currency      String   @default("RUB")
+  incomeAmount  Decimal? @map(name: "income_amount")
+  paymentMethod String?  @map(name: "payment_method")
+  payload       Json
+
+  @@unique([paymentId, event])
+  @@map("yookassa_notifications")
 }
 
 model Expense {

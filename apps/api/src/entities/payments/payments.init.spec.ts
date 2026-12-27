@@ -20,6 +20,7 @@ const buildService = (
     cancelPendingYookassaByUserId: jest.fn(() => ({ count: 0 })),
     cancelIfPending: jest.fn(() => Promise.resolve({ count: 1 })),
     setYookassaPaymentId: jest.fn(() => ({})),
+    saveYookassaNotification: jest.fn(() => Promise.resolve({})),
   };
   const usersService = {
     findOne: jest.fn(() => overrides.user),

@@ -5,6 +5,7 @@ import { Payment, PaymentStatus, Prisma } from '@prisma/client';
 import { endOfDay, parse, startOfDay } from 'date-fns';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { PaymentListDto } from './dto/list-dto';
+import { IYooKassaWebHook } from './yookassa.definitions';
 
 @Injectable()
 export class PaymentsRepository {
@@ -102,6 +103,30 @@ export class PaymentsRepository {
     return await this.databaseService.client.payment.update({
       where: { id },
       data: { yookassaPaymentId },
+    });
+  }
+
+  async saveYookassaNotification(dto: IYooKassaWebHook) {
+    const payment = dto.object;
+    const data = {
+      paymentId: payment.id,
+      event: dto.event,
+      status: payment.status ?? '',
+      amount: payment.amount?.value ?? '0',
+      currency: payment.amount?.currency ?? 'RUB',
+      incomeAmount: payment.income_amount?.value ?? null,
+      paymentMethod: payment.payment_method?.type ?? null,
+      payload: dto as unknown as Prisma.InputJsonValue,
+    };
+    return await this.databaseService.client.yookassaNotification.upsert({
+      where: {
+        paymentId_event: {
+          paymentId: payment.id,
+          event: dto.event,
+        },
+      },
+      create: data,
+      update: data,
     });
   }
 
