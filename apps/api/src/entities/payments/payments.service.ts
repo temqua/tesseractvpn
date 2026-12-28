@@ -299,11 +299,24 @@ export class PaymentsService {
       }
     }
     if (params.nalog && !isLocal) {
-      nalog = await this.addPaymentNalog(
-        payment.id,
-        payment?.user.username,
-        payment?.amount,
+      const succeededNotifications = payment.yookassaNotifications.filter(
+        ({ event, status }) =>
+          event === WebhookEventEnum.PaymentSucceeded && status === 'succeeded',
       );
+
+      if (succeededNotifications.length > 1) {
+        const errMessage = `Найдено несколько успешных уведомлений ЮKassa для платежа ${payment.id}. Налог не добавлен`;
+        this.logger.error(errMessage);
+        this.telegramPaymentsService.sendMessage(errMessage);
+      } else {
+        const amount =
+          succeededNotifications[0]?.incomeAmount ?? payment.amount;
+        nalog = await this.addPaymentNalog(
+          payment.id,
+          payment.user.username,
+          Number(amount),
+        );
+      }
     }
     if (params.dependants) {
       for (const dep of payment.user.dependants.filter((u) => u.active)) {

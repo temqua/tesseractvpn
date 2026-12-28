@@ -95,6 +95,13 @@ export class PaymentsRepository {
           },
         },
         plan: {},
+        yookassaNotifications: {
+          select: {
+            event: true,
+            status: true,
+            incomeAmount: true,
+          },
+        },
       },
     });
   }
