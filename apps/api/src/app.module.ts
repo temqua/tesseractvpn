@@ -21,6 +21,7 @@ import { BotDeliveredMessagesModule } from './entities/bot-delivered-messages/bo
 import { ReferralTransactionsModule } from './entities/referral-transactions/referral-transactions.module';
 import { SettingsModule } from './entities/settings/settings.module';
 import { UserSettingsModule } from './entities/user-settings/user-settings.module';
+import { RemnawavePeersModule } from './entities/remnawave-peers/remnawave-peers.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { UserSettingsModule } from './entities/user-settings/user-settings.modul
     ReferralTransactionsModule,
     SettingsModule,
     UserSettingsModule,
+    RemnawavePeersModule,
   ],
   providers: [
     {

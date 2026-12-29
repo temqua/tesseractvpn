@@ -15,6 +15,8 @@ import type { UsersContext } from './entities/users/users.types';
 import { CommandScope } from './enums';
 import logger from './logger';
 import { referralTransactionsCommandsHandler } from './entities/referral-transactions/referral-transactions.handler';
+import { remnawavePeersCommandsHandler } from './entities/remnawave-peers/remnawave-peers.handler';
+import type { RemnawavePeersContext } from './entities/remnawave-peers/remnawave-peers.types';
 
 export type CommandDetails = {
 	processing?: boolean;
@@ -34,7 +36,8 @@ export type CommandContext =
 	| PaymentsContext
 	| PlansContext
 	| ServersContext
-	| ReferralTransactionsContext;
+	| ReferralTransactionsContext
+	| RemnawavePeersContext;
 class GlobalHandler {
 	private activeCommand: CommandDetails = null;
 
@@ -85,6 +88,9 @@ class GlobalHandler {
 			case CommandScope.ReferralTransactions:
 				handler = referralTransactionsCommandsHandler;
 				break;
+			case CommandScope.RemnawavePeers:
+				handler = remnawavePeersCommandsHandler;
+				break;
 			default:
 				handler = expensesCommandsHandler;
 		}
@@ -110,6 +116,9 @@ class GlobalHandler {
 				break;
 			case CommandScope.ReferralTransactions:
 				handler = referralTransactionsCommandsHandler;
+				break;
+			case CommandScope.RemnawavePeers:
+				handler = remnawavePeersCommandsHandler;
 				break;
 			default:
 				handler = userCommandsHandler;

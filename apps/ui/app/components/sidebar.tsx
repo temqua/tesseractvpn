@@ -46,6 +46,11 @@ export default function Sidebar() {
 				/>
 				<SidebarItem active={pathname.includes('/admin/plans')} href="/admin/plans" label="Plans" />
 				<SidebarItem active={pathname.includes('/admin/servers')} href="/admin/servers" label="Servers" />
+				<SidebarItem
+					active={pathname.includes('/keys/remnawave')}
+					href="/keys/remnawave"
+					label="Remnawave Peers"
+				/>
 			</>
 		) : (
 			<>

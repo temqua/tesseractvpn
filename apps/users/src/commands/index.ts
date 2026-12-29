@@ -4,3 +4,4 @@ import './expenses.commands';
 import './payments.commands';
 import './servers.commands';
 import './plans.commands';
+import './remnawave-peers.commands';

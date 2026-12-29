@@ -11,9 +11,10 @@ import { isJSONErrorResponse } from '../../utils';
 import {
   IRWAuthResponse,
   IRWClientErrorResponse,
+  IRWConfigProfile,
   IRWCreateUserResponse,
-  IRWDeleteUserResponse,
   IRWNewUserDTO,
+  IRWNode,
   IRWServerErrorResponse,
   IRWUpdateUserDTO,
 } from './remnawave.types';
@@ -120,5 +121,63 @@ export class RemnawaveService {
       },
     });
     return response.status === 204;
+  }
+
+  async getConfigProfiles(): Promise<IRWConfigProfile[]> {
+    const response = await this.request(`${this.apiRoot}/api/config-profiles`);
+    const body = (await response.json()) as {
+      response: { configProfiles: IRWConfigProfile[] };
+    };
+    return body.response.configProfiles;
+  }
+
+  async getConfigProfile(uuid: string): Promise<IRWConfigProfile> {
+    const response = await this.request(
+      `${this.apiRoot}/api/config-profiles/${uuid}`,
+    );
+    const body = (await response.json()) as {
+      response: IRWConfigProfile;
+    };
+    return body.response;
+  }
+
+  async getNodes(): Promise<IRWNode[]> {
+    const response = await this.request(`${this.apiRoot}/api/nodes`);
+    const body = (await response.json()) as { response: IRWNode[] };
+    return body.response;
+  }
+
+  async updateConfigProfile(
+    uuid: string,
+    config: IRWConfigProfile['config'],
+  ): Promise<void> {
+    await this.request(`${this.apiRoot}/api/config-profiles`, {
+      method: 'PATCH',
+      body: JSON.stringify({ uuid, config }),
+    });
+  }
+
+  private async request(url: string, init?: RequestInit) {
+    const response = await fetch(url, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.RW_TOKEN}`,
+        ...(init?.headers ?? {}),
+      },
+    });
+    if (!response.ok) {
+      let message = `${response.status} ${response.statusText}`;
+      try {
+        const body = (await response.json()) as { message?: string };
+        if (body.message) message = body.message;
+      } catch {
+        // ignore non-json body
+      }
+      throw new InternalServerErrorException(
+        `Error while requesting remnawave: ${message}`,
+      );
+    }
+    return response;
   }
 }

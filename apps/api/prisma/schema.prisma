@@ -50,6 +50,7 @@ model User {
   referrerTransactions ReferralTransaction[] @relation("ReferrerTransactionsToReferrer")
   referredTransactions ReferralTransaction[] @relation("ReferrerTransactionsToReferred")
   settings             UserSetting[]
+  remnawavePeers       RemnawavePeer[]
 
   @@map("users")
 }
@@ -141,6 +142,20 @@ model ServersUsers {
   assignedAt DateTime    @default(now()) @map("assigned_at")
 
   @@map("servers_users")
+}
+
+model RemnawavePeer {
+  id                  String   @id @default(uuid())
+  userId              Int      @map("user_id")
+  user                User     @relation(fields: [userId], references: [id])
+  inboundUuid         String   @map("inbound_uuid")
+  inboundTag          String   @map("inbound_tag")
+  encryptedPrivateKey String   @map("encrypted_private_key")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, inboundUuid])
+  @@index([inboundUuid])
+  @@map("remnawave_peers")
 }
 
 model UserAction {
