@@ -4,13 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { x25519 } from '@noble/curves/ed25519';
 import {
   createCipheriv,
   createDecipheriv,
   createHash,
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
   randomBytes,
 } from 'node:crypto';
 import env from '../../env';
@@ -351,26 +349,15 @@ export class RemnawavePeersService {
   }
 
   private generatePrivateKey(): string {
-    const pair = generateKeyPairSync('x25519');
-    const der = pair.privateKey.export({
-      type: 'pkcs8',
-      format: 'der',
-    }) as Buffer;
-    return der.subarray(der.length - 32).toString('base64');
+    return randomBytes(32).toString('base64');
   }
 
   private publicKeyFromPrivate(privateKey: string): string {
-    const prefix = Buffer.from('302e020100300506032b656e04220420', 'hex');
-    const key = createPrivateKey({
-      key: Buffer.concat([prefix, Buffer.from(privateKey, 'base64')]),
-      format: 'der',
-      type: 'pkcs8',
-    });
-    const der = createPublicKey(key).export({
-      type: 'spki',
-      format: 'der',
-    }) as Buffer;
-    return der.subarray(der.length - 32).toString('base64');
+    const bytes = Buffer.from(privateKey, 'base64');
+    if (bytes.length !== 32) {
+      throw new BadRequestException('Private key must be 32 bytes long');
+    }
+    return Buffer.from(x25519.getPublicKey(bytes)).toString('base64');
   }
 
   private encrypt(value: string): string {

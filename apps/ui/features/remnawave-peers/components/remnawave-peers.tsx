@@ -13,12 +13,29 @@ import {
 import ContentArea from '@/app/components/content-area';
 import { Input } from '@/app/components/input';
 import Table from '@/app/components/table';
-import apiClient from '@/app/lib/api/api-client';
+import { remnawavePeersClient } from '@/app/lib/api/remnawave-peers/client';
+import type {
+	RemnawavePeerConfigResult,
+	RemnawavePeerInbound,
+	RemnawavePeerView,
+} from '@/app/lib/api/remnawave-peers/definitions';
+import { usersClient } from '@/app/lib/api/users/client';
 import { UserRole } from '@/app/lib/enums';
 import { useUser } from '@/app/(app)/user-provider';
 import { Download, Trash } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { RemnawavePeerConfigResult, RemnawavePeerInbound, RemnawavePeerView } from '../lib/definitions';
+
+interface Option {
+	value: string;
+	label: string;
+}
+
+const FILTER_FIELDS = [
+	['inboundTag', 'Inbound tag'],
+	['peer', 'Peer'],
+	['id', 'ID'],
+	['username', 'Username'],
+] as const;
 
 function flag(countryCode: string): string {
 	if (!/^[a-zA-Z]{2}$/.test(countryCode)) return '';
@@ -30,6 +47,10 @@ function flag(countryCode: string): string {
 	);
 }
 
+function uniqueOptions(values: string[]): Option[] {
+	return [...new Set(values)].map(value => ({ value, label: value }));
+}
+
 function downloadFile(filename: string, content: string) {
 	const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
 	const link = document.createElement('a');
@@ -37,6 +58,36 @@ function downloadFile(filename: string, content: string) {
 	link.download = filename;
 	link.click();
 	URL.revokeObjectURL(url);
+}
+
+function PeerCombobox({
+	items,
+	value,
+	placeholder,
+	onValueChange,
+	showClear = false,
+}: {
+	items: Option[];
+	value: string;
+	placeholder: string;
+	onValueChange: (value: string) => void;
+	showClear?: boolean;
+}) {
+	return (
+		<Combobox items={items} value={value || null} onValueChange={next => onValueChange(next ?? '')}>
+			<ComboboxInput className="w-full" showClear={showClear} placeholder={placeholder} />
+			<ComboboxContent>
+				<ComboboxEmpty>Нет значений</ComboboxEmpty>
+				<ComboboxList>
+					{item => (
+						<ComboboxItem key={item.value} value={item.value}>
+							{item.label}
+						</ComboboxItem>
+					)}
+				</ComboboxList>
+			</ComboboxContent>
+		</Combobox>
+	);
 }
 
 export default function RemnawavePeers() {
@@ -61,15 +112,18 @@ export default function RemnawavePeers() {
 		setError('');
 		try {
 			const [inboundList, peerList, usersResponse] = await Promise.all([
-				apiClient.get('/api/v1/keys/remnawave/peers/inbounds') as Promise<RemnawavePeerInbound[]>,
-				apiClient.get('/api/v1/keys/remnawave/peers') as Promise<RemnawavePeerView[]>,
-				apiClient.get('/api/v1/users?take=1000&orderBy=username&orderDirection=asc') as Promise<{
-					data: { id: number; username: string }[];
-				}>,
+				remnawavePeersClient.getInbounds(),
+				remnawavePeersClient.list(),
+				usersClient.getAll({ take: 1000 }),
 			]);
 			setInbounds(inboundList);
 			setPeers(peerList);
-			setUsers(usersResponse?.data ?? []);
+			setUsers(
+				(usersResponse?.data ?? []).map(item => ({
+					id: item.id,
+					username: item.username,
+				})),
+			);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 		}
@@ -79,7 +133,7 @@ export default function RemnawavePeers() {
 		if (user.role === UserRole.ADMIN) void load();
 	}, [user.role, load]);
 
-	const inboundItems = useMemo(
+	const inboundItems = useMemo<Option[]>(
 		() =>
 			inbounds.map(inbound => ({
 				value: inbound.inboundUuid,
@@ -87,42 +141,40 @@ export default function RemnawavePeers() {
 			})),
 		[inbounds],
 	);
-	const userItems = useMemo(
+	const userItems = useMemo<Option[]>(
 		() => users.map(item => ({ value: String(item.id), label: `${item.username} (id ${item.id})` })),
 		[users],
 	);
-	const peerRows = useMemo(
+
+	const filteredPeers = useMemo(
 		() =>
-			peers
-				.filter(
-					peer =>
-						(!filters.inboundTag || peer.inboundTag === filters.inboundTag) &&
-						(!filters.peer || peer.peerEmail === filters.peer) &&
-						(!filters.id || peer.id === filters.id) &&
-						(!filters.username || peer.user.username === filters.username),
-				)
-				.map(peer => ({
-					id: peer.id,
-					inboundTag: peer.inboundTag,
-					peerEmail: peer.peerEmail,
-					username: peer.user.username,
-				})),
+			peers.filter(
+				peer =>
+					(!filters.inboundTag || peer.inboundTag === filters.inboundTag) &&
+					(!filters.peer || peer.peerEmail === filters.peer) &&
+					(!filters.id || peer.id === filters.id) &&
+					(!filters.username || peer.user.username === filters.username),
+			),
 		[peers, filters],
 	);
-	const inboundFilterItems = useMemo(
-		() => [...new Set(peers.map(peer => peer.inboundTag))].map(value => ({ value, label: value })),
-		[peers],
+	const peerRows = useMemo(
+		() =>
+			filteredPeers.map(peer => ({
+				id: peer.id,
+				inboundTag: peer.inboundTag,
+				peerEmail: peer.peerEmail,
+				username: peer.user.username,
+			})),
+		[filteredPeers],
 	);
-	const peerFilterItems = useMemo(
-		() => [...new Set(peers.map(peer => peer.peerEmail))].map(value => ({ value, label: value })),
-		[peers],
-	);
-	const idFilterItems = useMemo(
-		() => [...new Set(peers.map(peer => peer.id))].map(value => ({ value, label: value })),
-		[peers],
-	);
-	const usernameFilterItems = useMemo(
-		() => [...new Set(peers.map(peer => peer.user.username))].map(value => ({ value, label: value })),
+
+	const filterOptions = useMemo(
+		() => ({
+			inboundTag: uniqueOptions(peers.map(peer => peer.inboundTag)),
+			peer: uniqueOptions(peers.map(peer => peer.peerEmail)),
+			id: uniqueOptions(peers.map(peer => peer.id)),
+			username: uniqueOptions(peers.map(peer => peer.user.username)),
+		}),
 		[peers],
 	);
 
@@ -136,14 +188,11 @@ export default function RemnawavePeers() {
 		setError('');
 		setCreated(null);
 		try {
-			const response = await apiClient.post('/api/v1/keys/remnawave/peers', {
-				body: JSON.stringify({
-					userId: Number(userId),
-					inboundUuid,
-					configName: configName.trim(),
-				}),
+			const result = await remnawavePeersClient.create({
+				userId: Number(userId),
+				inboundUuid,
+				configName: configName.trim(),
 			});
-			const result = (await response.json()) as RemnawavePeerConfigResult;
 			setCreated(result);
 			setUserId('');
 			setConfigName('');
@@ -158,9 +207,7 @@ export default function RemnawavePeers() {
 	const downloadPeer = async (id: string) => {
 		setError('');
 		try {
-			const result = (await apiClient.get(
-				`/api/v1/keys/remnawave/peers/${id}/config`,
-			)) as RemnawavePeerConfigResult;
+			const result = await remnawavePeersClient.getConfig(id);
 			downloadFile(result.filename, result.config);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
@@ -171,7 +218,7 @@ export default function RemnawavePeers() {
 		if (!window.confirm(`Удалить WireGuard-пира ${peerEmail}?`)) return;
 		setError('');
 		try {
-			await apiClient.delete(`/api/v1/keys/remnawave/peers/${id}`);
+			await remnawavePeersClient.remove(id);
 			if (created?.peer.id === id) setCreated(null);
 			await load();
 		} catch (err) {
@@ -196,54 +243,29 @@ export default function RemnawavePeers() {
 							В Remnawave не найдено ни одного inbound’а с протоколом wireguard.
 						</div>
 					)}
-					<Combobox
+					<PeerCombobox
 						items={inboundItems}
-						value={inboundUuid || null}
-						onValueChange={value => setInboundUuid(value ?? '')}
-					>
-						<ComboboxInput className="w-full" placeholder="Выберите WireGuard inbound" />
-						<ComboboxContent>
-							<ComboboxEmpty>Inbound не найден</ComboboxEmpty>
-							<ComboboxList>
-								{item => (
-									<ComboboxItem key={item.value} value={item.value}>
-										{item.label}
-									</ComboboxItem>
-								)}
-							</ComboboxList>
-						</ComboboxContent>
-					</Combobox>
-
-					<Combobox
+						value={inboundUuid}
+						placeholder="Выберите WireGuard inbound"
+						onValueChange={setInboundUuid}
+					/>
+					<PeerCombobox
 						items={userItems}
-						value={userId || null}
+						value={userId}
+						placeholder="Выберите пользователя"
 						onValueChange={value => {
-							setUserId(value ?? '');
+							setUserId(value);
 							if (value && !configName.trim()) {
 								const selected = users.find(item => String(item.id) === value);
 								if (selected) setConfigName(selected.username);
 							}
 						}}
-					>
-						<ComboboxInput className="w-full" placeholder="Выберите пользователя" />
-						<ComboboxContent>
-							<ComboboxEmpty>Пользователи не найдены</ComboboxEmpty>
-							<ComboboxList>
-								{item => (
-									<ComboboxItem key={item.value} value={item.value}>
-										{item.label}
-									</ComboboxItem>
-								)}
-							</ComboboxList>
-						</ComboboxContent>
-					</Combobox>
-
+					/>
 					<Input
 						placeholder="Имя конфига (без .conf)"
 						value={configName}
 						onChange={event => setConfigName(event.target.value)}
 					/>
-
 					<div>
 						<Button
 							type="button"
@@ -283,7 +305,6 @@ export default function RemnawavePeers() {
 										<button
 											type="button"
 											title="Скачать .conf"
-											aria-label="Скачать .conf"
 											onClick={() => downloadPeer(row.id)}
 										>
 											<Download />
@@ -291,7 +312,6 @@ export default function RemnawavePeers() {
 										<button
 											type="button"
 											title="Удалить"
-											aria-label="Удалить"
 											onClick={() => deletePeer(row.id, row.peerEmail)}
 										>
 											<Trash />
@@ -306,90 +326,19 @@ export default function RemnawavePeers() {
 						take={Math.max(peerRows.length, 1)}
 						searchRow={
 							<>
-								<th>
-									<Combobox
-										items={inboundFilterItems}
-										value={filters.inboundTag || null}
-										onValueChange={value =>
-											setFilters(current => ({ ...current, inboundTag: value ?? '' }))
-										}
-									>
-										<ComboboxInput className="w-full" showClear placeholder="Inbound tag" />
-										<ComboboxContent>
-											<ComboboxEmpty>Нет значений</ComboboxEmpty>
-											<ComboboxList>
-												{item => (
-													<ComboboxItem key={item.value} value={item.value}>
-														{item.label}
-													</ComboboxItem>
-												)}
-											</ComboboxList>
-										</ComboboxContent>
-									</Combobox>
-								</th>
-								<th>
-									<Combobox
-										items={peerFilterItems}
-										value={filters.peer || null}
-										onValueChange={value =>
-											setFilters(current => ({ ...current, peer: value ?? '' }))
-										}
-									>
-										<ComboboxInput className="w-full" showClear placeholder="Peer" />
-										<ComboboxContent>
-											<ComboboxEmpty>Нет значений</ComboboxEmpty>
-											<ComboboxList>
-												{item => (
-													<ComboboxItem key={item.value} value={item.value}>
-														{item.label}
-													</ComboboxItem>
-												)}
-											</ComboboxList>
-										</ComboboxContent>
-									</Combobox>
-								</th>
-								<th>
-									<Combobox
-										items={idFilterItems}
-										value={filters.id || null}
-										onValueChange={value =>
-											setFilters(current => ({ ...current, id: value ?? '' }))
-										}
-									>
-										<ComboboxInput className="w-full" showClear placeholder="ID" />
-										<ComboboxContent>
-											<ComboboxEmpty>Нет значений</ComboboxEmpty>
-											<ComboboxList>
-												{item => (
-													<ComboboxItem key={item.value} value={item.value}>
-														{item.label}
-													</ComboboxItem>
-												)}
-											</ComboboxList>
-										</ComboboxContent>
-									</Combobox>
-								</th>
-								<th>
-									<Combobox
-										items={usernameFilterItems}
-										value={filters.username || null}
-										onValueChange={value =>
-											setFilters(current => ({ ...current, username: value ?? '' }))
-										}
-									>
-										<ComboboxInput className="w-full" showClear placeholder="Username" />
-										<ComboboxContent>
-											<ComboboxEmpty>Нет значений</ComboboxEmpty>
-											<ComboboxList>
-												{item => (
-													<ComboboxItem key={item.value} value={item.value}>
-														{item.label}
-													</ComboboxItem>
-												)}
-											</ComboboxList>
-										</ComboboxContent>
-									</Combobox>
-								</th>
+								{FILTER_FIELDS.map(([key, placeholder]) => (
+									<th key={key}>
+										<PeerCombobox
+											items={filterOptions[key]}
+											value={filters[key]}
+											placeholder={placeholder}
+											showClear
+											onValueChange={value =>
+												setFilters(current => ({ ...current, [key]: value }))
+											}
+										/>
+									</th>
+								))}
 								<th></th>
 							</>
 						}
