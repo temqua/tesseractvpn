@@ -1,9 +1,10 @@
+import { IListParams, ListResponse } from '../../definitions.global';
 import apiClient from '../api-client';
 import { RemnawavePeerConfigResult, RemnawavePeerInbound, RemnawavePeerView } from './definitions';
 
 export interface CreateRemnawavePeerDto {
 	userId: number;
-	inboundUuid: string;
+	inboundTag: string;
 	configName: string;
 }
 
@@ -12,8 +13,9 @@ export class RemnawavePeersClient {
 		return await apiClient.get('/api/v1/keys/remnawave/peers/inbounds');
 	}
 
-	async list(): Promise<RemnawavePeerView[]> {
-		return await apiClient.get('/api/v1/keys/remnawave/peers');
+	async list(listParams?: IListParams): Promise<ListResponse<RemnawavePeerView>> {
+		const params = new URLSearchParams(listParams as Record<string, string>);
+		return await apiClient.get(`/api/v1/keys/remnawave/peers?${params}`);
 	}
 
 	async create(dto: CreateRemnawavePeerDto): Promise<RemnawavePeerConfigResult> {

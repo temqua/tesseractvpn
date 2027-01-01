@@ -118,7 +118,6 @@ describe('RemnawavePeersService', () => {
     const inbounds = await service.getInbounds();
     expect(inbounds).toHaveLength(1);
     expect(inbounds[0]).toMatchObject({
-      inboundUuid: 'inbound-1',
       inboundTag: 'WG_LV_IN',
       port: 51820,
       countries: ['LV'],
@@ -128,7 +127,7 @@ describe('RemnawavePeersService', () => {
   it('locks by profile uuid and creates a peer', async () => {
     const result = await service.create({
       userId: 1,
-      inboundUuid: 'inbound-1',
+      inboundTag: 'WG_LV_IN',
       configName: 'iphone',
     });
 
@@ -145,7 +144,7 @@ describe('RemnawavePeersService', () => {
   it('finds the peer by public key even if its email changed', async () => {
     await service.create({
       userId: 1,
-      inboundUuid: 'inbound-1',
+      inboundTag: 'WG_LV_IN',
       configName: 'iphone',
     });
     (
@@ -160,7 +159,7 @@ describe('RemnawavePeersService', () => {
   it('does not return a peer with the same email but another key', async () => {
     await service.create({
       userId: 1,
-      inboundUuid: 'inbound-1',
+      inboundTag: 'WG_LV_IN',
       configName: 'iphone',
     });
     (
@@ -181,7 +180,7 @@ describe('RemnawavePeersService', () => {
     await expect(
       service.create({
         userId: 1,
-        inboundUuid: 'inbound-1',
+        inboundTag: 'WG_LV_IN',
         configName: 'iphone',
       }),
     ).resolves.toBeDefined();
@@ -193,7 +192,7 @@ describe('RemnawavePeersService', () => {
 
     await service.create({
       userId: 1,
-      inboundUuid: 'inbound-1',
+      inboundTag: 'WG_LV_IN',
       configName: 'fallback',
     });
 
@@ -207,7 +206,7 @@ describe('RemnawavePeersService', () => {
     await expect(
       service.create({
         userId: 1,
-        inboundUuid: 'inbound-1',
+        inboundTag: 'WG_LV_IN',
         configName: 'bad/name',
       }),
     ).rejects.toThrow(BadRequestException);
@@ -216,7 +215,7 @@ describe('RemnawavePeersService', () => {
   it('removes a peer and its record once', async () => {
     await service.create({
       userId: 1,
-      inboundUuid: 'inbound-1',
+      inboundTag: 'WG_LV_IN',
       configName: 'iphone',
     });
 
@@ -234,7 +233,7 @@ describe('RemnawavePeersService', () => {
   it('removes the record when the inbound no longer exists', async () => {
     await service.create({
       userId: 1,
-      inboundUuid: 'inbound-1',
+      inboundTag: 'WG_LV_IN',
       configName: 'iphone',
     });
     remnawave.getConfigProfiles.mockResolvedValue([]);
@@ -250,7 +249,7 @@ describe('RemnawavePeersService', () => {
     await expect(
       service.create({
         userId: 1,
-        inboundUuid: 'inbound-1',
+        inboundTag: 'WG_LV_IN',
         configName: 'iphone',
       }),
     ).rejects.toThrow('boom');

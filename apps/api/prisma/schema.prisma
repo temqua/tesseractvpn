@@ -148,7 +148,6 @@ model RemnawavePeer {
   id                  String             @id @default(uuid())
   userId              Int                @map("user_id")
   user                User               @relation(fields: [userId], references: [id])
-  inboundUuid         String             @map("inbound_uuid")
   inboundTag          String             @map("inbound_tag")
   peerEmail           String             @map("peer_email")
   publicKey           String?            @map("public_key")
@@ -158,8 +157,8 @@ model RemnawavePeer {
   createdAt           DateTime           @default(now()) @map("created_at")
   updatedAt           DateTime           @updatedAt @map("updated_at")
 
-  @@unique([userId, inboundUuid])
-  @@index([inboundUuid])
+  @@unique([userId, inboundTag])
+  @@index([inboundTag])
   @@map("remnawave_peers")
 }
 

@@ -20,8 +20,7 @@ import { IReferralTransaction, IReferralTransactionUI } from '@/app/lib/api/refe
 import { IListParams } from '@/app/lib/definitions.global';
 import { useUpdateParams } from '@/app/lib/use-update-params';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Trash } from 'lucide-react';
-import Link from 'next/link';
+import { Trash } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
 

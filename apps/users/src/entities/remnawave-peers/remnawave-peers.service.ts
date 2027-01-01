@@ -67,7 +67,7 @@ export class RemnawavePeersService {
 			try {
 				const result = await this.client.create({
 					userId,
-					inboundUuid: inbound.inboundUuid,
+					inboundTag: inbound.inboundTag,
 					configName,
 				});
 				await bot.sendDocument(

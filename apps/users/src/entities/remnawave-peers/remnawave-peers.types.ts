@@ -10,7 +10,6 @@ export interface RemnawavePeersContext {
 export interface RemnawavePeerInbound {
 	profileUuid: string;
 	profileName: string;
-	inboundUuid: string;
 	inboundTag: string;
 	port: number | null;
 	countries: string[];
@@ -27,7 +26,6 @@ export interface RemnawavePeerView {
 		telegramId: string | null;
 	};
 	peerEmail: string;
-	inboundUuid: string;
 	inboundTag: string;
 	createdAt: string;
 }

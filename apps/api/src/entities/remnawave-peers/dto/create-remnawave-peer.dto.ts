@@ -10,7 +10,7 @@ export class CreateRemnawavePeerDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
-  inboundUuid: string;
+  inboundTag: string;
 
   @ApiProperty({ example: 'iphone' })
   @IsString()

@@ -13,7 +13,7 @@ const env = cleanEnv(process.env, {
   RW_PW: str({ default: '' }),
   RW_TOKEN: str({ default: '' }),
   REMNAWAVE_KEYS_ENCRYPTION_KEY: str({ default: '' }),
-  WG_DEFAULT_SUBNET: str({ default: '10.0.0.0/24' }),
+  WG_DEFAULT_SUBNET: str({ default: '10.7.0.0/24' }),
   SHEET_ID: str({ default: '' }),
   JWT_SECRET: str({ default: '' }),
   SALT_ROUNDS: num({ default: 10 }),

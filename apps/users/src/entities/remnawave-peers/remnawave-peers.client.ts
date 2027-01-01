@@ -7,14 +7,17 @@ export class RemnawavePeersClient {
 	}
 
 	async list(): Promise<RemnawavePeerView[]> {
-		return (await client.get('/keys/remnawave/peers')) as RemnawavePeerView[];
+		const result = (await client.get('/keys/remnawave/peers')) as {
+			data: RemnawavePeerView[];
+		};
+		return result.data;
 	}
 
 	async listByUser(userId: number): Promise<RemnawavePeerView[]> {
 		return (await client.get(`/users/${userId}/remnawave-peers`)) as RemnawavePeerView[];
 	}
 
-	async create(dto: { userId: number; inboundUuid: string; configName: string }) {
+	async create(dto: { userId: number; inboundTag: string; configName: string }) {
 		const result = await client.post('/keys/remnawave/peers', {
 			body: JSON.stringify(dto),
 		});

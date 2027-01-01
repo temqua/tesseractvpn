@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, RemnawavePeer } from '@prisma/client';
 import { DatabaseService } from '../../database.service';
+import { RemnawavePeersQueryDto } from './dto/remnawave-peers-query.dto';
 
 const peerWithUser = {
   user: {
@@ -37,11 +38,42 @@ export class RemnawavePeersRepository {
     );
   }
 
-  async list(): Promise<RemnawavePeerWithUser[]> {
-    return await this.databaseService.client.remnawavePeer.findMany({
-      include: peerWithUser,
-      orderBy: { createdAt: 'desc' },
-    });
+  async list(dto: RemnawavePeersQueryDto = {}): Promise<{
+    data: RemnawavePeerWithUser[];
+    count: number;
+  }> {
+    const where: Prisma.RemnawavePeerWhereInput = {};
+    if (dto.inboundTag) {
+      where.inboundTag = { contains: dto.inboundTag, mode: 'insensitive' };
+    }
+    if (dto.peerEmail) {
+      where.peerEmail = { contains: dto.peerEmail, mode: 'insensitive' };
+    }
+    if (dto.id) {
+      where.id = { contains: dto.id, mode: 'insensitive' };
+    }
+    if (dto.username) {
+      where.user = {
+        username: { contains: dto.username, mode: 'insensitive' },
+      };
+    }
+    const orderBy: Prisma.RemnawavePeerOrderByWithRelationInput =
+      dto.orderBy && dto.orderDirection
+        ? ({
+            [dto.orderBy]: dto.orderDirection,
+          } as Prisma.RemnawavePeerOrderByWithRelationInput)
+        : { createdAt: 'desc' };
+    const [data, count] = await Promise.all([
+      this.databaseService.client.remnawavePeer.findMany({
+        skip: dto.skip ? Number(dto.skip) : undefined,
+        take: dto.take ? Number(dto.take) : undefined,
+        where,
+        include: peerWithUser,
+        orderBy,
+      }),
+      this.databaseService.client.remnawavePeer.count({ where }),
+    ]);
+    return { data, count };
   }
 
   async listByUser(userId: number): Promise<RemnawavePeerWithUser[]> {
@@ -61,11 +93,11 @@ export class RemnawavePeersRepository {
 
   async findByUserAndInbound(
     userId: number,
-    inboundUuid: string,
+    inboundTag: string,
     tx?: RemnawavePeerTx,
   ): Promise<RemnawavePeer | null> {
     return await (tx ?? this.databaseService.client).remnawavePeer.findUnique({
-      where: { userId_inboundUuid: { userId, inboundUuid } },
+      where: { userId_inboundTag: { userId, inboundTag } },
     });
   }
 
@@ -85,7 +117,6 @@ export class RemnawavePeersRepository {
   async create(
     data: {
       userId: number;
-      inboundUuid: string;
       inboundTag: string;
       peerEmail: string;
       publicKey: string;

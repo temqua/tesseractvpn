@@ -17,6 +17,7 @@ import env from '../../env';
 import { IRWConfigProfile, IRWNode } from '../remnawave/remnawave.types';
 import { RemnawaveService } from '../remnawave/remnawave.service';
 import { CreateRemnawavePeerDto } from './dto/create-remnawave-peer.dto';
+import { RemnawavePeersQueryDto } from './dto/remnawave-peers-query.dto';
 import {
   RemnawavePeersRepository,
   RemnawavePeerWithUser,
@@ -47,7 +48,6 @@ interface WireGuardSettings {
 interface InboundContext {
   profile: IRWConfigProfile;
   profileUuid: string;
-  inboundUuid: string;
   inboundTag: string;
   settings: WireGuardSettings;
   peers: WireGuardPeer[];
@@ -56,7 +56,6 @@ interface InboundContext {
 
 interface ResolvedInbound {
   profileUuid: string;
-  inboundUuid: string;
   inboundTag: string;
 }
 
@@ -67,9 +66,12 @@ export class RemnawavePeersService {
     private readonly remnawave: RemnawaveService,
   ) {}
 
-  async list(): Promise<RemnawavePeerView[]> {
-    const peers = await this.repository.list();
-    return peers.map((peer) => this.toView(peer));
+  async list(dto: RemnawavePeersQueryDto = {}) {
+    const { data, count } = await this.repository.list(dto);
+    return {
+      data: data.map((peer) => this.toView(peer)),
+      count,
+    };
   }
 
   async listByUser(userId: number): Promise<RemnawavePeerView[]> {
@@ -89,7 +91,6 @@ export class RemnawavePeersService {
         result.push({
           profileUuid: profile.uuid,
           profileName: profile.name,
-          inboundUuid: metadata?.uuid ?? raw.tag,
           inboundTag: raw.tag,
           port: raw.port ?? metadata?.port ?? null,
           countries: [
@@ -107,7 +108,7 @@ export class RemnawavePeersService {
     const user = await this.repository.findUserById(dto.userId);
     if (!user) throw new NotFoundException(`User ${dto.userId} not found`);
     const configName = this.validateConfigName(dto.configName);
-    const resolved = await this.resolveInbound(dto.inboundUuid);
+    const resolved = await this.resolveInbound(dto.inboundTag);
     const peerEmail = `${user.username}_${user.id}`;
     const privateKey = this.generatePrivateKey();
     const publicKey = this.publicKeyFromPrivate(privateKey);
@@ -120,7 +121,7 @@ export class RemnawavePeersService {
         async (tx) => {
           const existing = await this.repository.findByUserAndInbound(
             user.id,
-            resolved.inboundUuid,
+            resolved.inboundTag,
             tx,
           );
           if (existing) {
@@ -131,7 +132,7 @@ export class RemnawavePeersService {
 
           const context = await this.loadInbound(
             resolved.profileUuid,
-            resolved.inboundUuid,
+            resolved.inboundTag,
           );
           if (context.peers.some((peer) => peer.publicKey === publicKey)) {
             throw new ConflictException(`Peer ${peerEmail} already exists`);
@@ -154,7 +155,6 @@ export class RemnawavePeersService {
           const record = await this.repository.create(
             {
               userId: user.id,
-              inboundUuid: context.inboundUuid,
               inboundTag: context.inboundTag,
               peerEmail,
               publicKey,
@@ -220,10 +220,10 @@ export class RemnawavePeersService {
   async getConfig(id: string): Promise<RemnawavePeerConfigResult> {
     const record = await this.repository.findById(id);
     if (!record) throw new NotFoundException(`Peer ${id} not found`);
-    const resolved = await this.resolveInbound(record.inboundUuid);
+    const resolved = await this.resolveInbound(record.inboundTag);
     const context = await this.loadInbound(
       resolved.profileUuid,
-      resolved.inboundUuid,
+      resolved.inboundTag,
     );
     const publicKey =
       record.publicKey ??
@@ -257,7 +257,7 @@ export class RemnawavePeersService {
   async remove(id: string): Promise<RemnawavePeerView> {
     const record = await this.repository.findById(id);
     if (!record) throw new NotFoundException(`Peer ${id} not found`);
-    const resolved = await this.resolveInbound(record.inboundUuid).catch(
+    const resolved = await this.resolveInbound(record.inboundTag).catch(
       (error) => {
         if (error instanceof NotFoundException) return null;
         throw error;
@@ -276,7 +276,7 @@ export class RemnawavePeersService {
     await this.repository.withProfileLock(resolved.profileUuid, async (tx) => {
       const context = await this.loadInbound(
         resolved.profileUuid,
-        resolved.inboundUuid,
+        resolved.inboundTag,
       ).catch((error) => {
         if (error instanceof NotFoundException) return null;
         throw error;
@@ -318,54 +318,39 @@ export class RemnawavePeersService {
     });
   }
 
-  private async resolveInbound(
-    inboundUuidOrTag: string,
-  ): Promise<ResolvedInbound> {
+  private async resolveInbound(inboundTag: string): Promise<ResolvedInbound> {
     const profiles = await this.remnawave.getConfigProfiles();
     const found = profiles.find(
       (profile) =>
-        profile.inbounds.some(
-          (inbound) =>
-            inbound.uuid === inboundUuidOrTag ||
-            inbound.tag === inboundUuidOrTag,
-        ) ||
-        profile.config.inbounds?.some((raw) => raw.tag === inboundUuidOrTag),
+        profile.inbounds.some((inbound) => inbound.tag === inboundTag) ||
+        profile.config.inbounds?.some((raw) => raw.tag === inboundTag),
     );
-    if (!found)
-      throw new NotFoundException(`Inbound ${inboundUuidOrTag} not found`);
-    const metadata = found.inbounds.find(
-      (item) => item.uuid === inboundUuidOrTag || item.tag === inboundUuidOrTag,
-    );
-    const tag = metadata?.tag ?? inboundUuidOrTag;
+    if (!found) throw new NotFoundException(`Inbound ${inboundTag} not found`);
     return {
       profileUuid: found.uuid,
-      inboundUuid: metadata?.uuid ?? tag,
-      inboundTag: tag,
+      inboundTag,
     };
   }
 
   private async loadInbound(
     profileUuid: string,
-    inboundUuid: string,
+    inboundTag: string,
   ): Promise<InboundContext> {
     const profile = await this.remnawave.getConfigProfile(profileUuid);
-    const metadata = profile.inbounds.find(
-      (item) => item.uuid === inboundUuid || item.tag === inboundUuid,
+    const raw = profile.config.inbounds?.find(
+      (item) => item.tag === inboundTag,
     );
-    const tag = metadata?.tag ?? inboundUuid;
-    const raw = profile.config.inbounds?.find((item) => item.tag === tag);
     if (!raw || String(raw.protocol ?? '').toLowerCase() !== 'wireguard') {
-      throw new NotFoundException(`Inbound ${inboundUuid} is not wireguard`);
+      throw new NotFoundException(`Inbound ${inboundTag} is not wireguard`);
     }
     const settings = (raw.settings ?? {}) as WireGuardSettings;
     return {
       profile,
       profileUuid,
-      inboundUuid: metadata?.uuid ?? tag,
-      inboundTag: tag,
+      inboundTag,
       settings,
       peers: Array.isArray(settings.peers) ? settings.peers : [],
-      port: raw.port ?? metadata?.port ?? null,
+      port: raw.port ?? null,
     };
   }
 
@@ -613,7 +598,6 @@ export class RemnawavePeersService {
       userId: peer.userId,
       user: peer.user,
       peerEmail: peer.peerEmail,
-      inboundUuid: peer.inboundUuid,
       inboundTag: peer.inboundTag,
       status: peer.status,
       createdAt: peer.createdAt,

@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -14,6 +15,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CreateRemnawavePeerDto } from './dto/create-remnawave-peer.dto';
+import { RemnawavePeersQueryDto } from './dto/remnawave-peers-query.dto';
 import { RemnawavePeersService } from './remnawave-peers.service';
 
 @ApiTags('keys/remnawave/peers')
@@ -31,8 +33,8 @@ export class RemnawavePeersController {
   @Get()
   @ApiOperation({ summary: 'Список WireGuard peers Remnawave' })
   @ApiOkResponse({ isArray: true })
-  async list() {
-    return await this.service.list();
+  async list(@Query() dto: RemnawavePeersQueryDto) {
+    return await this.service.list(dto);
   }
 
   @Post()
