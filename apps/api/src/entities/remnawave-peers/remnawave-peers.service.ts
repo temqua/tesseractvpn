@@ -2,9 +2,11 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { x25519 } from '@noble/curves/ed25519';
+import { Prisma } from '@prisma/client';
 import {
   createCipheriv,
   createDecipheriv,
@@ -40,6 +42,22 @@ interface WireGuardSettings {
   mtu?: number;
   dns?: string | string[];
   [key: string]: unknown;
+}
+
+interface InboundContext {
+  profile: IRWConfigProfile;
+  profileUuid: string;
+  inboundUuid: string;
+  inboundTag: string;
+  settings: WireGuardSettings;
+  peers: WireGuardPeer[];
+  port: number | null;
+}
+
+interface ResolvedInbound {
+  profileUuid: string;
+  inboundUuid: string;
+  inboundTag: string;
 }
 
 @Injectable()
@@ -89,88 +107,145 @@ export class RemnawavePeersService {
     const user = await this.repository.findUserById(dto.userId);
     if (!user) throw new NotFoundException(`User ${dto.userId} not found`);
     const configName = this.validateConfigName(dto.configName);
-    const peerEmail = this.peerEmail(user.username, user.id);
+    const resolved = await this.resolveInbound(dto.inboundUuid);
+    const peerEmail = `${user.username}_${user.id}`;
+    const privateKey = this.generatePrivateKey();
+    const publicKey = this.publicKeyFromPrivate(privateKey);
+    const encryptedPrivateKey = this.encrypt(privateKey);
 
-    return await this.repository.withInboundLock(dto.inboundUuid, async () => {
-      const existing = await this.repository.findByUserAndInbound(
-        user.id,
-        dto.inboundUuid,
+    let recordId = '';
+    try {
+      recordId = await this.repository.withProfileLock(
+        resolved.profileUuid,
+        async (tx) => {
+          const existing = await this.repository.findByUserAndInbound(
+            user.id,
+            resolved.inboundUuid,
+            tx,
+          );
+          if (existing) {
+            throw new ConflictException(
+              `Peer for user ${user.id} already exists`,
+            );
+          }
+
+          const context = await this.loadInbound(
+            resolved.profileUuid,
+            resolved.inboundUuid,
+          );
+          if (context.peers.some((peer) => peer.publicKey === publicKey)) {
+            throw new ConflictException(`Peer ${peerEmail} already exists`);
+          }
+          const address = this.allocateAddress(context.settings, context.peers);
+          const presharedKey = randomBytes(32).toString('base64');
+          const peer: WireGuardPeer = {
+            email: peerEmail,
+            publicKey,
+            preSharedKey: presharedKey,
+            allowedIPs: [address],
+          };
+
+          const config = this.withPeer(
+            context.profile.config,
+            context.inboundTag,
+            peer,
+          );
+
+          const record = await this.repository.create(
+            {
+              userId: user.id,
+              inboundUuid: context.inboundUuid,
+              inboundTag: context.inboundTag,
+              peerEmail,
+              publicKey,
+              configName,
+              encryptedPrivateKey,
+            },
+            tx,
+          );
+
+          try {
+            await this.remnawave.updateConfigProfile(
+              context.profile.uuid,
+              config,
+            );
+          } catch (error) {
+            // The patch may have been applied before the request timed out.
+            let verified: WireGuardPeer | undefined;
+            try {
+              verified = await this.findPeerByPublicKey(
+                resolved.profileUuid,
+                publicKey,
+              );
+            } catch {
+              // Cannot re-read: keep the record so the peer can still be removed.
+              return record.id;
+            }
+            if (verified) return record.id;
+            throw error;
+          }
+
+          let verified: WireGuardPeer | undefined;
+          try {
+            verified = await this.findPeerByPublicKey(
+              resolved.profileUuid,
+              publicKey,
+            );
+          } catch {
+            // Verification failed, but the record lets us clean up later.
+            return record.id;
+          }
+          if (!verified) {
+            throw new InternalServerErrorException(
+              'Peer was not applied to the config profile',
+            );
+          }
+
+          return record.id;
+        },
       );
-      if (existing) {
-        throw new ConflictException(`Peer for user ${user.id} already exists`);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('Peer already exists');
       }
-      const context = await this.loadInbound(dto.inboundUuid);
-      if (context.peers.some((peer) => peer.email === peerEmail)) {
-        throw new ConflictException(`Peer ${peerEmail} already exists`);
-      }
-      const node = await this.findNode(
-        context.profile,
-        context.inboundUuid,
-        context.inboundTag,
-      );
-      const address = this.allocateAddress(context.settings, context.peers);
-      const privateKey = this.generatePrivateKey();
-      const publicKey = this.publicKeyFromPrivate(privateKey);
-      const presharedKey = randomBytes(32).toString('base64');
-      const peer: WireGuardPeer = {
-        email: peerEmail,
-        publicKey,
-        preSharedKey: presharedKey,
-        allowedIPs: [address],
-      };
+      throw error;
+    }
 
-      const config = structuredClone(context.profile.config);
-      const inbound = config.inbounds?.find(
-        (item) => item.tag === context.inboundTag,
-      );
-      const settings = (inbound?.settings ?? {}) as WireGuardSettings;
-      inbound!.settings = { ...settings, peers: [...context.peers, peer] };
-
-      const record = await this.repository.create({
-        userId: user.id,
-        inboundUuid: context.inboundUuid,
-        inboundTag: context.inboundTag,
-        encryptedPrivateKey: this.encrypt(privateKey),
-      });
-      try {
-        await this.remnawave.updateConfigProfile(context.profile.uuid, config);
-      } catch (error) {
-        await this.repository.delete(record.id);
-        throw error;
-      }
-
-      return {
-        peer: this.toView({ ...record, user }),
-        filename: `${configName}.conf`,
-        config: this.buildConfig({
-          privateKey,
-          peer,
-          settings: context.settings,
-          node,
-          port: context.port,
-        }),
-      };
-    });
+    return await this.getConfig(recordId);
   }
 
   async getConfig(id: string): Promise<RemnawavePeerConfigResult> {
     const record = await this.repository.findById(id);
     if (!record) throw new NotFoundException(`Peer ${id} not found`);
-    const context = await this.loadInbound(record.inboundUuid);
-    const peerEmail = this.peerEmail(record.user.username, record.userId);
-    const peer = context.peers.find((item) => item.email === peerEmail);
-    if (!peer)
-      throw new NotFoundException(`Peer ${peerEmail} not found in Remnawave`);
-    const node = await this.findNode(
-      context.profile,
-      context.inboundUuid,
-      context.inboundTag,
+    const resolved = await this.resolveInbound(record.inboundUuid);
+    const context = await this.loadInbound(
+      resolved.profileUuid,
+      resolved.inboundUuid,
     );
+    const publicKey =
+      record.publicKey ??
+      this.publicKeyFromPrivate(
+        this.decryptPrivateKey(record.encryptedPrivateKey),
+      );
+    const peer = context.peers.find((item) => item.publicKey === publicKey);
+    if (!peer) {
+      throw new NotFoundException(
+        `Peer ${record.peerEmail} not found in Remnawave`,
+      );
+    }
+    const node = await this.findNode(context.profile, context.inboundTag);
+    if (!record.publicKey) {
+      await this.repository.update(record.id, { publicKey });
+    }
+
     return {
-      peer: this.toView(record),
-      filename: `${peerEmail}.conf`,
+      peer: this.toView({ ...record, peerEmail: record.peerEmail, publicKey }),
+      filename: `${record.configName}.conf`,
       config: this.buildConfig({
-        privateKey: this.decrypt(record.encryptedPrivateKey),
+        privateKey: this.decryptPrivateKey(record.encryptedPrivateKey),
         peer,
         settings: context.settings,
         node,
@@ -182,32 +257,70 @@ export class RemnawavePeersService {
   async remove(id: string): Promise<RemnawavePeerView> {
     const record = await this.repository.findById(id);
     if (!record) throw new NotFoundException(`Peer ${id} not found`);
-    const peerEmail = this.peerEmail(record.user.username, record.userId);
+    const resolved = await this.resolveInbound(record.inboundUuid).catch(
+      (error) => {
+        if (error instanceof NotFoundException) return null;
+        throw error;
+      },
+    );
 
-    await this.repository.withInboundLock(record.inboundUuid, async () => {
-      try {
-        const context = await this.loadInbound(record.inboundUuid);
-        if (!context.peers.some((peer) => peer.email === peerEmail)) return;
-        const config = structuredClone(context.profile.config);
-        const inbound = config.inbounds?.find(
-          (item) => item.tag === context.inboundTag,
-        );
-        const settings = (inbound?.settings ?? {}) as WireGuardSettings;
-        inbound!.settings = {
-          ...settings,
-          peers: context.peers.filter((peer) => peer.email !== peerEmail),
-        };
-        await this.remnawave.updateConfigProfile(context.profile.uuid, config);
-      } catch (error) {
-        if (!(error instanceof NotFoundException)) throw error;
+    if (!resolved) {
+      await this.repository.delete(record.id);
+      return this.toView({
+        ...record,
+        peerEmail: record.peerEmail,
+        publicKey: record.publicKey,
+      });
+    }
+
+    await this.repository.withProfileLock(resolved.profileUuid, async (tx) => {
+      const context = await this.loadInbound(
+        resolved.profileUuid,
+        resolved.inboundUuid,
+      ).catch((error) => {
+        if (error instanceof NotFoundException) return null;
+        throw error;
+      });
+
+      if (context) {
+        const matched = record.publicKey
+          ? context.peers.find((item) => item.publicKey === record.publicKey)
+          : context.peers.find((item) => item.email === record.peerEmail);
+        if (matched) {
+          const peers = context.peers.filter((item) => item !== matched);
+          const config = this.withPeers(
+            context.profile.config,
+            context.inboundTag,
+            peers,
+          );
+          await this.remnawave.updateConfigProfile(
+            context.profile.uuid,
+            config,
+          );
+        }
       }
+
+      await this.repository.delete(record.id, tx).catch((error) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2025'
+        ) {
+          return;
+        }
+        throw error;
+      });
     });
 
-    await this.repository.delete(record.id);
-    return this.toView(record);
+    return this.toView({
+      ...record,
+      peerEmail: record.peerEmail,
+      publicKey: record.publicKey,
+    });
   }
 
-  private async loadInbound(inboundUuidOrTag: string) {
+  private async resolveInbound(
+    inboundUuidOrTag: string,
+  ): Promise<ResolvedInbound> {
     const profiles = await this.remnawave.getConfigProfiles();
     const found = profiles.find(
       (profile) =>
@@ -220,20 +333,34 @@ export class RemnawavePeersService {
     );
     if (!found)
       throw new NotFoundException(`Inbound ${inboundUuidOrTag} not found`);
-    const profile = await this.remnawave.getConfigProfile(found.uuid);
-    const metadata = profile.inbounds.find(
+    const metadata = found.inbounds.find(
       (item) => item.uuid === inboundUuidOrTag || item.tag === inboundUuidOrTag,
     );
     const tag = metadata?.tag ?? inboundUuidOrTag;
+    return {
+      profileUuid: found.uuid,
+      inboundUuid: metadata?.uuid ?? tag,
+      inboundTag: tag,
+    };
+  }
+
+  private async loadInbound(
+    profileUuid: string,
+    inboundUuid: string,
+  ): Promise<InboundContext> {
+    const profile = await this.remnawave.getConfigProfile(profileUuid);
+    const metadata = profile.inbounds.find(
+      (item) => item.uuid === inboundUuid || item.tag === inboundUuid,
+    );
+    const tag = metadata?.tag ?? inboundUuid;
     const raw = profile.config.inbounds?.find((item) => item.tag === tag);
     if (!raw || String(raw.protocol ?? '').toLowerCase() !== 'wireguard') {
-      throw new NotFoundException(
-        `Inbound ${inboundUuidOrTag} is not wireguard`,
-      );
+      throw new NotFoundException(`Inbound ${inboundUuid} is not wireguard`);
     }
     const settings = (raw.settings ?? {}) as WireGuardSettings;
     return {
       profile,
+      profileUuid,
       inboundUuid: metadata?.uuid ?? tag,
       inboundTag: tag,
       settings,
@@ -242,23 +369,71 @@ export class RemnawavePeersService {
     };
   }
 
+  private async findPeerByPublicKey(
+    profileUuid: string,
+    publicKey: string,
+  ): Promise<WireGuardPeer | undefined> {
+    const profile = await this.remnawave.getConfigProfile(profileUuid);
+    const inbound = profile.config.inbounds?.find((item) =>
+      (item.settings as WireGuardSettings | undefined)?.peers?.some(
+        (peer) => peer.publicKey === publicKey,
+      ),
+    );
+    return (inbound?.settings as WireGuardSettings | undefined)?.peers?.find(
+      (peer) => peer.publicKey === publicKey,
+    );
+  }
+
+  private withPeer(
+    config: IRWConfigProfile['config'],
+    inboundTag: string,
+    peer: WireGuardPeer,
+  ): IRWConfigProfile['config'] {
+    const next = structuredClone(config);
+    const inbound = next.inbounds?.find((item) => item.tag === inboundTag);
+    if (!inbound)
+      throw new NotFoundException(`Inbound ${inboundTag} not found`);
+    const settings = (inbound.settings ?? {}) as WireGuardSettings;
+    inbound.settings = {
+      ...settings,
+      peers: [...(Array.isArray(settings.peers) ? settings.peers : []), peer],
+    };
+    return next;
+  }
+
+  private withPeers(
+    config: IRWConfigProfile['config'],
+    inboundTag: string,
+    peers: WireGuardPeer[],
+  ): IRWConfigProfile['config'] {
+    const next = structuredClone(config);
+    const inbound = next.inbounds?.find((item) => item.tag === inboundTag);
+    if (!inbound)
+      throw new NotFoundException(`Inbound ${inboundTag} not found`);
+    const settings = (inbound.settings ?? {}) as WireGuardSettings;
+    inbound.settings = { ...settings, peers };
+    return next;
+  }
+
   private async findNode(
     profile: IRWConfigProfile,
-    inboundUuid: string,
     inboundTag: string,
   ): Promise<IRWNode> {
     const nodes = await this.remnawave.getNodes();
     const profileNodes = nodes.filter(
-      (item) => item.configProfile?.activeConfigProfileUuid === profile.uuid,
+      (item) =>
+        item.configProfile?.activeConfigProfileUuid === profile.uuid &&
+        Boolean(item.address),
     );
     const node =
       profileNodes.find((item) =>
         item.configProfile?.activeInbounds?.some(
-          (inbound) =>
-            inbound.uuid === inboundUuid || inbound.tag === inboundTag,
+          (inbound) => inbound.tag === inboundTag,
         ),
       ) ?? profileNodes[0];
-    if (!node) throw new NotFoundException('Node for this profile not found');
+    if (!node) {
+      throw new NotFoundException(`No node for profile ${profile.uuid}`);
+    }
     return node;
   }
 
@@ -269,12 +444,16 @@ export class RemnawavePeersService {
     node: IRWNode;
     port: number | null;
   }): string {
-    if (!input.settings.secretKey)
-      throw new NotFoundException('Inbound has no secretKey');
-    if (!input.port) throw new NotFoundException('Inbound has no port');
+    if (!input.settings.secretKey) {
+      throw new InternalServerErrorException('Inbound has no secretKey');
+    }
+    if (!input.port) {
+      throw new InternalServerErrorException('Inbound has no port');
+    }
     const addresses = input.peer.allowedIPs ?? [];
-    if (!addresses.length)
-      throw new NotFoundException('Peer has no allowedIPs');
+    if (!addresses.length) {
+      throw new InternalServerErrorException('Peer has no allowedIPs');
+    }
     const dns = Array.isArray(input.settings.dns)
       ? input.settings.dns.join(', ')
       : input.settings.dns || '1.1.1.1, 1.0.0.1';
@@ -308,33 +487,42 @@ export class RemnawavePeersService {
     settings: WireGuardSettings,
     peers: WireGuardPeer[],
   ): string {
-    const rawAddress = Array.isArray(settings.address)
-      ? settings.address[0]
-      : settings.address;
     const peerIps = peers.flatMap((peer) =>
       (peer.allowedIPs ?? []).map((ip) => ip.split('/')[0]),
     );
-    const fallbackIp = peerIps.find((ip) => /^\d+\.\d+\.\d+\.\d+$/.test(ip));
+    const addressList = Array.isArray(settings.address)
+      ? settings.address
+      : settings.address
+        ? [settings.address]
+        : [];
+    const ipv4Cidr =
+      addressList.find((cidr) => /^\d+\.\d+\.\d+\.\d+(\/\d+)?$/.test(cidr)) ??
+      peerIps.find((ip) => /^\d+\.\d+\.\d+\.\d+$/.test(ip));
+
     const defaultSubnet = env.WG_DEFAULT_SUBNET.split('/');
-    const sourceIp =
-      rawAddress?.split('/')[0] ?? fallbackIp ?? defaultSubnet[0];
-    const prefix = rawAddress
-      ? Number(rawAddress.split('/')[1] ?? 24)
-      : fallbackIp
-        ? 24
-        : Number(defaultSubnet[1] ?? 24);
-    const source = this.ipv4ToNumber(sourceIp);
-    const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
-    const network = (source & mask) >>> 0;
+    const source = ipv4Cidr?.split('/')[0] ?? defaultSubnet[0];
+    const prefix = ipv4Cidr?.includes('/')
+      ? Number(ipv4Cidr.split('/')[1])
+      : Number(defaultSubnet[1] ?? 24);
+    if (prefix < 8 || prefix > 30) {
+      throw new InternalServerErrorException(
+        `Invalid address prefix ${prefix}`,
+      );
+    }
+    const ip = this.ipv4ToNumber(source);
+    const mask = (0xffffffff << (32 - prefix)) >>> 0;
+    const network = (ip & mask) >>> 0;
     const broadcast = (network | (~mask >>> 0)) >>> 0;
     const used = new Set(peerIps);
-    if (rawAddress) used.add(sourceIp);
-    const first = rawAddress ? network + 1 : network + 2;
+    if (ipv4Cidr?.includes('/')) used.add(source);
+    const first = ipv4Cidr?.includes('/') ? network + 1 : network + 2;
     for (let current = first; current < broadcast; current++) {
-      const ip = this.numberToIpv4(current);
-      if (!used.has(ip)) return `${ip}/32`;
+      const candidate = this.numberToIpv4(current);
+      if (!used.has(candidate)) return `${candidate}/32`;
     }
-    throw new NotFoundException('No free addresses in inbound subnet');
+    throw new InternalServerErrorException(
+      'No free addresses in inbound subnet',
+    );
   }
 
   private ipv4ToNumber(ip: string): number {
@@ -385,50 +573,49 @@ export class RemnawavePeersService {
     ]).toString('utf8');
   }
 
+  private decryptPrivateKey(encrypted: string): string {
+    try {
+      return this.decrypt(encrypted);
+    } catch {
+      throw new InternalServerErrorException(
+        'Unable to decrypt private key. Check REMNAWAVE_KEYS_ENCRYPTION_KEY',
+      );
+    }
+  }
+
   private encryptionKey(): Buffer {
-    const secret =
-      env.REMNAWAVE_KEYS_ENCRYPTION_KEY || env.JWT_SECRET || env.API_TOKEN;
-    if (!secret) throw new Error('Encryption key is not configured');
+    const secret = env.REMNAWAVE_KEYS_ENCRYPTION_KEY;
+    if (!secret) {
+      throw new InternalServerErrorException(
+        'REMNAWAVE_KEYS_ENCRYPTION_KEY is not configured',
+      );
+    }
     return createHash('sha256').update(secret).digest();
   }
 
   private validateConfigName(name: string): string {
     const value = name.trim();
-    if (!value || /[\\/]/.test(value)) {
+    const hasControl = [...value].some((char) => char.charCodeAt(0) < 32);
+    if (!value || value.length > 64 || hasControl || /[\\/"'`]/.test(value)) {
       throw new BadRequestException('Invalid config name');
     }
     return value;
   }
 
-  private peerEmail(username: string, id: number): string {
-    return `${username}_${id}`;
-  }
-
   private toView(
-    peer:
-      | {
-          id: string;
-          userId: number;
-          user: {
-            id: number;
-            username: string;
-            firstName: string | null;
-            lastName: string | null;
-            telegramId: string | null;
-          };
-          inboundUuid: string;
-          inboundTag: string;
-          createdAt: Date;
-        }
-      | RemnawavePeerWithUser,
+    peer: RemnawavePeerWithUser & {
+      peerEmail: string;
+      publicKey: string | null;
+    },
   ): RemnawavePeerView {
     return {
       id: peer.id,
       userId: peer.userId,
       user: peer.user,
-      peerEmail: this.peerEmail(peer.user.username, peer.userId),
+      peerEmail: peer.peerEmail,
       inboundUuid: peer.inboundUuid,
       inboundTag: peer.inboundTag,
+      status: peer.status,
       createdAt: peer.createdAt,
     };
   }

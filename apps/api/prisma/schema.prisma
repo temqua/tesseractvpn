@@ -145,13 +145,18 @@ model ServersUsers {
 }
 
 model RemnawavePeer {
-  id                  String   @id @default(uuid())
-  userId              Int      @map("user_id")
-  user                User     @relation(fields: [userId], references: [id])
-  inboundUuid         String   @map("inbound_uuid")
-  inboundTag          String   @map("inbound_tag")
-  encryptedPrivateKey String   @map("encrypted_private_key")
-  createdAt           DateTime @default(now()) @map("created_at")
+  id                  String             @id @default(uuid())
+  userId              Int                @map("user_id")
+  user                User               @relation(fields: [userId], references: [id])
+  inboundUuid         String             @map("inbound_uuid")
+  inboundTag          String             @map("inbound_tag")
+  peerEmail           String             @map("peer_email")
+  publicKey           String?            @map("public_key")
+  configName          String             @map("config_name")
+  encryptedPrivateKey String             @map("encrypted_private_key")
+  status              RemnawavePeerStatus @default(ACTIVE)
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
 
   @@unique([userId, inboundUuid])
   @@index([inboundUuid])
@@ -263,6 +268,14 @@ model ReferralTransaction {
 
   @@unique([referrerId, referredId])
   @@map("referral_transactions")
+}
+
+enum RemnawavePeerStatus {
+  PENDING
+  ACTIVE
+  DELETING
+
+  @@map("remnawave_peer_status")
 }
 
 enum VPNProtocol {

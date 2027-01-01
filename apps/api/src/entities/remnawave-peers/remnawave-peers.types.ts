@@ -20,6 +20,7 @@ export interface RemnawavePeerView {
   peerEmail: string;
   inboundUuid: string;
   inboundTag: string;
+  status: string;
   createdAt: Date;
 }
 

@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -35,13 +43,13 @@ export class RemnawavePeersController {
 
   @Get(':id/config')
   @ApiOperation({ summary: 'Сформировать .conf для существующего peer' })
-  async getConfig(@Param('id') id: string) {
+  async getConfig(@Param('id', ParseUUIDPipe) id: string) {
     return await this.service.getConfig(id);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Удалить WireGuard peer из профиля Remnawave' })
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
     return await this.service.remove(id);
   }
 }

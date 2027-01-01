@@ -160,6 +160,7 @@ export class RemnawaveService {
   private async request(url: string, init?: RequestInit) {
     const response = await fetch(url, {
       ...init,
+      signal: init?.signal ?? AbortSignal.timeout(20_000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${env.RW_TOKEN}`,

@@ -18,18 +18,20 @@ export type RemnawavePeerWithUser = Prisma.RemnawavePeerGetPayload<{
   include: typeof peerWithUser;
 }>;
 
+export type RemnawavePeerTx = Prisma.TransactionClient;
+
 @Injectable()
 export class RemnawavePeersRepository {
   constructor(private databaseService: DatabaseService) {}
 
-  async withInboundLock<T>(
-    inboundUuid: string,
-    callback: () => Promise<T>,
+  async withProfileLock<T>(
+    profileUuid: string,
+    callback: (tx: RemnawavePeerTx) => Promise<T>,
   ): Promise<T> {
     return await this.databaseService.client.$transaction(
       async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`remnawave-peer:${inboundUuid}`})::bigint)`;
-        return await callback();
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`remnawave-peer:${profileUuid}`})::bigint)`;
+        return await callback(tx);
       },
       { maxWait: 10_000, timeout: 60_000 },
     );
@@ -60,8 +62,9 @@ export class RemnawavePeersRepository {
   async findByUserAndInbound(
     userId: number,
     inboundUuid: string,
+    tx?: RemnawavePeerTx,
   ): Promise<RemnawavePeer | null> {
-    return await this.databaseService.client.remnawavePeer.findUnique({
+    return await (tx ?? this.databaseService.client).remnawavePeer.findUnique({
       where: { userId_inboundUuid: { userId, inboundUuid } },
     });
   }
@@ -79,16 +82,41 @@ export class RemnawavePeersRepository {
     });
   }
 
-  async create(data: {
-    userId: number;
-    inboundUuid: string;
-    inboundTag: string;
-    encryptedPrivateKey: string;
-  }): Promise<RemnawavePeer> {
-    return await this.databaseService.client.remnawavePeer.create({ data });
+  async create(
+    data: {
+      userId: number;
+      inboundUuid: string;
+      inboundTag: string;
+      peerEmail: string;
+      publicKey: string;
+      configName: string;
+      encryptedPrivateKey: string;
+    },
+    tx?: RemnawavePeerTx,
+  ): Promise<RemnawavePeer> {
+    return await (tx ?? this.databaseService.client).remnawavePeer.create({
+      data,
+    });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.databaseService.client.remnawavePeer.delete({ where: { id } });
+  async update(
+    id: string,
+    data: {
+      publicKey?: string;
+      peerEmail?: string;
+      status?: Prisma.RemnawavePeerUpdateInput['status'];
+    },
+    tx?: RemnawavePeerTx,
+  ): Promise<RemnawavePeer> {
+    return await (tx ?? this.databaseService.client).remnawavePeer.update({
+      where: { id },
+      data,
+    });
+  }
+
+  async delete(id: string, tx?: RemnawavePeerTx): Promise<void> {
+    await (tx ?? this.databaseService.client).remnawavePeer.delete({
+      where: { id },
+    });
   }
 }

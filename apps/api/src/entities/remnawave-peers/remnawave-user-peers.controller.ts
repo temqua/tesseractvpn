@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RemnawavePeersService } from './remnawave-peers.service';
 
@@ -10,7 +10,7 @@ export class RemnawaveUserPeersController {
 
   @Get()
   @ApiOperation({ summary: 'WireGuard-пиры пользователя в Remnawave' })
-  async listByUser(@Param('userId') userId: string) {
-    return await this.service.listByUser(Number(userId));
+  async listByUser(@Param('userId', ParseIntPipe) userId: number) {
+    return await this.service.listByUser(userId);
   }
 }
