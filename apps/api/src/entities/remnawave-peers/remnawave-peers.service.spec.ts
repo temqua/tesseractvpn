@@ -198,7 +198,7 @@ describe('RemnawavePeersService', () => {
 
     const updated = remnawave.updateConfigProfile.mock.calls[0][1];
     expect(updated.inbounds[0].settings.peers[0].allowedIPs[0]).toBe(
-      '10.0.0.2/32',
+      '10.7.0.2/32',
     );
   });
 

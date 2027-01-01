@@ -23,24 +23,15 @@ import {
 export class RemnawaveService {
   private apiRoot = env.RW_API_ROOT;
   private logger = new Logger('RemnawaveService');
+
   async auth(): Promise<string> {
-    const body = JSON.stringify({
-      username: env.RW_USERNAME,
-      password: env.RW_PW,
+    const response = await client.post(`${this.apiRoot}/api/auth/login`, {
+      body: JSON.stringify({
+        username: env.RW_USERNAME,
+        password: env.RW_PW,
+      }),
     });
-    const response = await fetch(`${this.apiRoot}/api/auth/login`, {
-      method: 'POST',
-      body,
-    });
-    if (!response.ok && isJSONErrorResponse(response)) {
-      const responseBody = <IRWServerErrorResponse | IRWClientErrorResponse>(
-        await response.json()
-      );
-      throw new Error(responseBody.message);
-    }
-    if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText}`);
-    }
+    await this.handleError(response);
     const responseBody = (await response.json()) as IRWAuthResponse;
     return responseBody?.response.accessToken;
   }
@@ -67,24 +58,8 @@ export class RemnawaveService {
       },
       body: JSON.stringify(newUser),
     });
-    if (!response.ok && isJSONErrorResponse(response)) {
-      const responseBody = <IRWServerErrorResponse | IRWClientErrorResponse>(
-        await response.json()
-      );
-      this.logger.error(responseBody.message);
-      throw new InternalServerErrorException(
-        `Error while requesting remnawave: ${responseBody.message}`,
-      );
-    }
-    if (!response.ok) {
-      this.logger.error(`${response.status} ${response.statusText}`);
-      throw new InternalServerErrorException(
-        `Error while requesting remnawave: ${response.status} ${response.statusText}`,
-      );
-    }
-    const result = (await response.json()) as IRWCreateUserResponse;
-
-    return result;
+    await this.handleError(response);
+    return (await response.json()) as IRWCreateUserResponse;
   }
 
   async updateUser(params: IRWUpdateUserDTO) {
@@ -94,6 +69,78 @@ export class RemnawaveService {
       },
       body: JSON.stringify(params),
     });
+    await this.handleError(response);
+    return (await response.json()) as IRWCreateUserResponse;
+  }
+
+  async deleteUser(id: number) {
+    const response = await client.delete(`${this.apiRoot}/api/users/${id}`, {
+      headers: {
+        Authorization: `Bearer ${env.RW_TOKEN}`,
+      },
+    });
+    await this.handleError(response);
+    return response.status === 204;
+  }
+
+  async getConfigProfiles(): Promise<IRWConfigProfile[]> {
+    const response = await client.get(`${this.apiRoot}/api/config-profiles`, {
+      headers: {
+        Authorization: `Bearer ${env.RW_TOKEN}`,
+      },
+      signal: AbortSignal.timeout(20_000),
+    });
+    await this.handleError(response);
+    const body = (await response.json()) as {
+      response: { configProfiles: IRWConfigProfile[] };
+    };
+    return body.response.configProfiles;
+  }
+
+  async getConfigProfile(uuid: string): Promise<IRWConfigProfile> {
+    const response = await client.get(
+      `${this.apiRoot}/api/config-profiles/${uuid}`,
+      {
+        headers: {
+          Authorization: `Bearer ${env.RW_TOKEN}`,
+        },
+        signal: AbortSignal.timeout(20_000),
+      },
+    );
+    await this.handleError(response);
+    const body = (await response.json()) as {
+      response: IRWConfigProfile;
+    };
+    return body.response;
+  }
+
+  async getNodes(): Promise<IRWNode[]> {
+    const response = await client.get(`${this.apiRoot}/api/nodes`, {
+      headers: {
+        Authorization: `Bearer ${env.RW_TOKEN}`,
+      },
+      signal: AbortSignal.timeout(20_000),
+    });
+    await this.handleError(response);
+    const body = (await response.json()) as { response: IRWNode[] };
+    return body.response;
+  }
+
+  async updateConfigProfile(
+    uuid: string,
+    config: IRWConfigProfile['config'],
+  ): Promise<void> {
+    const response = await client.patch(`${this.apiRoot}/api/config-profiles`, {
+      headers: {
+        Authorization: `Bearer ${env.RW_TOKEN}`,
+      },
+      body: JSON.stringify({ uuid, config }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    await this.handleError(response);
+  }
+
+  private async handleError(response: Response) {
     if (!response.ok && isJSONErrorResponse(response)) {
       const responseBody = <IRWServerErrorResponse | IRWClientErrorResponse>(
         await response.json()
@@ -109,76 +156,5 @@ export class RemnawaveService {
         `Error while requesting remnawave: ${response.status} ${response.statusText}`,
       );
     }
-    const result = (await response.json()) as IRWCreateUserResponse;
-
-    return result;
-  }
-
-  async deleteUser(id: number) {
-    const response = await client.delete(`${this.apiRoot}/api/users/${id}`, {
-      headers: {
-        Authorization: `Bearer ${env.RW_TOKEN}`,
-      },
-    });
-    return response.status === 204;
-  }
-
-  async getConfigProfiles(): Promise<IRWConfigProfile[]> {
-    const response = await this.request(`${this.apiRoot}/api/config-profiles`);
-    const body = (await response.json()) as {
-      response: { configProfiles: IRWConfigProfile[] };
-    };
-    return body.response.configProfiles;
-  }
-
-  async getConfigProfile(uuid: string): Promise<IRWConfigProfile> {
-    const response = await this.request(
-      `${this.apiRoot}/api/config-profiles/${uuid}`,
-    );
-    const body = (await response.json()) as {
-      response: IRWConfigProfile;
-    };
-    return body.response;
-  }
-
-  async getNodes(): Promise<IRWNode[]> {
-    const response = await this.request(`${this.apiRoot}/api/nodes`);
-    const body = (await response.json()) as { response: IRWNode[] };
-    return body.response;
-  }
-
-  async updateConfigProfile(
-    uuid: string,
-    config: IRWConfigProfile['config'],
-  ): Promise<void> {
-    await this.request(`${this.apiRoot}/api/config-profiles`, {
-      method: 'PATCH',
-      body: JSON.stringify({ uuid, config }),
-    });
-  }
-
-  private async request(url: string, init?: RequestInit) {
-    const response = await fetch(url, {
-      ...init,
-      signal: init?.signal ?? AbortSignal.timeout(20_000),
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.RW_TOKEN}`,
-        ...(init?.headers ?? {}),
-      },
-    });
-    if (!response.ok) {
-      let message = `${response.status} ${response.statusText}`;
-      try {
-        const body = (await response.json()) as { message?: string };
-        if (body.message) message = body.message;
-      } catch {
-        // ignore non-json body
-      }
-      throw new InternalServerErrorException(
-        `Error while requesting remnawave: ${message}`,
-      );
-    }
-    return response;
   }
 }
