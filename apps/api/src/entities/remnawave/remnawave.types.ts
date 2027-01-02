@@ -109,6 +109,43 @@ export interface IRWCreateUserResponse {
   response: IRWUser;
 }
 
+export interface IRWRawInbound {
+  tag: string;
+  port?: number;
+  protocol?: string;
+  settings?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface IRWConfigProfile {
+  uuid: string;
+  name: string;
+  config: {
+    inbounds?: IRWRawInbound[];
+    [key: string]: unknown;
+  };
+  inbounds: {
+    uuid: string;
+    profileUuid: string;
+    tag: string;
+    type: string;
+    port?: number | null;
+    rawInbound?: IRWRawInbound | null;
+  }[];
+  nodes: { uuid: string; name: string; countryCode: string }[];
+}
+
+export interface IRWNode {
+  uuid: string;
+  name: string;
+  address: string;
+  countryCode: string;
+  configProfile?: {
+    activeConfigProfileUuid?: string | null;
+    activeInbounds?: { uuid: string; tag: string; port?: number | null }[];
+  };
+}
+
 export interface IRWDeleteUserResponse {
   response: {
     isDeleted: boolean;

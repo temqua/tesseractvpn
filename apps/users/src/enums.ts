@@ -104,6 +104,16 @@ export enum PlanCommand {
 	UpdateNull = 'un',
 }
 
+export enum RemnawavePeerCommand {
+	Create = 'cr',
+	SelectInbound = 'si',
+	UserPeers = 'up',
+	List = 'list',
+	Download = 'dl',
+	Delete = 'del',
+	ConfirmDelete = 'cd',
+}
+
 export enum CommandScope {
 	Users = 'u',
 	Expenses = 'e',
@@ -111,6 +121,7 @@ export enum CommandScope {
 	Plans = 'pl',
 	Servers = 's',
 	ReferralTransactions = 'rt',
+	RemnawavePeers = 'rp',
 }
 
 export enum UserRequest {

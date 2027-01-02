@@ -1,6 +1,13 @@
 import { InlineKeyboardButton, InlineKeyboardMarkup, SendBasicOptions } from 'node-telegram-bot-api';
 import { dict } from '../../dict';
-import { CmdCode, CommandScope, UpdateUserPropsMap, UserRequest, VPNUserCommand } from '../../enums';
+import {
+	CmdCode,
+	CommandScope,
+	RemnawavePeerCommand,
+	UpdateUserPropsMap,
+	UserRequest,
+	VPNUserCommand,
+} from '../../enums';
 import { CommandDetailCompressed } from '../../global.handler';
 
 export const getUserMenu = (userId: number, isChildUser: boolean = false) => {
@@ -122,6 +129,16 @@ export const getUserMenu = (userId: number, isChildUser: boolean = false) => {
 					[CmdCode.Context]: {
 						[CmdCode.Command]: VPNUserCommand.KeysAdmin,
 						id: userId,
+					},
+				}),
+			},
+			{
+				text: 'Peers',
+				callback_data: JSON.stringify({
+					[CmdCode.Scope]: CommandScope.RemnawavePeers,
+					[CmdCode.Context]: {
+						[CmdCode.Command]: RemnawavePeerCommand.UserPeers,
+						userId,
 					},
 				}),
 			},

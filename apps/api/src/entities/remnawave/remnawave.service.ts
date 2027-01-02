@@ -1,45 +1,30 @@
 import { addDays } from 'date-fns';
 
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from '@nestjs/common';
-import client from '../../client';
+import { Injectable } from '@nestjs/common';
 import env from '../../env';
-import { isJSONErrorResponse } from '../../utils';
+import { RemnawaveClient } from './remnawave.client';
 import {
   IRWAuthResponse,
-  IRWClientErrorResponse,
+  IRWConfigProfile,
   IRWCreateUserResponse,
-  IRWDeleteUserResponse,
   IRWNewUserDTO,
-  IRWServerErrorResponse,
+  IRWNode,
   IRWUpdateUserDTO,
 } from './remnawave.types';
 
 @Injectable()
 export class RemnawaveService {
-  private apiRoot = env.RW_API_ROOT;
-  private logger = new Logger('RemnawaveService');
+  private readonly client = new RemnawaveClient();
+
   async auth(): Promise<string> {
-    const body = JSON.stringify({
-      username: env.RW_USERNAME,
-      password: env.RW_PW,
-    });
-    const response = await fetch(`${this.apiRoot}/api/auth/login`, {
-      method: 'POST',
-      body,
-    });
-    if (!response.ok && isJSONErrorResponse(response)) {
-      const responseBody = <IRWServerErrorResponse | IRWClientErrorResponse>(
-        await response.json()
-      );
-      throw new Error(responseBody.message);
-    }
-    if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText}`);
-    }
+    const response = await this.client.post(
+      '/api/auth/login',
+      {
+        username: env.RW_USERNAME,
+        password: env.RW_PW,
+      },
+      { withAuth: false },
+    );
     const responseBody = (await response.json()) as IRWAuthResponse;
     return responseBody?.response.accessToken;
   }
@@ -60,65 +45,56 @@ export class RemnawaveService {
       username,
       expireAt: expire,
     };
-    const response = await client.post(`${this.apiRoot}/api/users`, {
-      headers: {
-        Authorization: `Bearer ${env.RW_TOKEN}`,
-      },
-      body: JSON.stringify(newUser),
-    });
-    if (!response.ok && isJSONErrorResponse(response)) {
-      const responseBody = <IRWServerErrorResponse | IRWClientErrorResponse>(
-        await response.json()
-      );
-      this.logger.error(responseBody.message);
-      throw new InternalServerErrorException(
-        `Error while requesting remnawave: ${responseBody.message}`,
-      );
-    }
-    if (!response.ok) {
-      this.logger.error(`${response.status} ${response.statusText}`);
-      throw new InternalServerErrorException(
-        `Error while requesting remnawave: ${response.status} ${response.statusText}`,
-      );
-    }
-    const result = (await response.json()) as IRWCreateUserResponse;
-
-    return result;
+    const response = await this.client.post('/api/users', newUser);
+    return (await response.json()) as IRWCreateUserResponse;
   }
 
   async updateUser(params: IRWUpdateUserDTO) {
-    const response = await client.patch(`${this.apiRoot}/api/users`, {
-      headers: {
-        Authorization: `Bearer ${env.RW_TOKEN}`,
-      },
-      body: JSON.stringify(params),
-    });
-    if (!response.ok && isJSONErrorResponse(response)) {
-      const responseBody = <IRWServerErrorResponse | IRWClientErrorResponse>(
-        await response.json()
-      );
-      this.logger.error(responseBody.message);
-      throw new InternalServerErrorException(
-        `Error while requesting remnawave: ${responseBody.message}`,
-      );
-    }
-    if (!response.ok) {
-      this.logger.error(`${response.status} ${response.statusText}`);
-      throw new InternalServerErrorException(
-        `Error while requesting remnawave: ${response.status} ${response.statusText}`,
-      );
-    }
-    const result = (await response.json()) as IRWCreateUserResponse;
-
-    return result;
+    const response = await this.client.patch('/api/users', params);
+    return (await response.json()) as IRWCreateUserResponse;
   }
 
   async deleteUser(id: number) {
-    const response = await client.delete(`${this.apiRoot}/api/users/${id}`, {
-      headers: {
-        Authorization: `Bearer ${env.RW_TOKEN}`,
-      },
-    });
+    const response = await this.client.delete(`/api/users/${id}`);
     return response.status === 204;
+  }
+
+  async getConfigProfiles(): Promise<IRWConfigProfile[]> {
+    const response = await this.client.get('/api/config-profiles', {
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = (await response.json()) as {
+      response: { configProfiles: IRWConfigProfile[] };
+    };
+    return body.response.configProfiles;
+  }
+
+  async getConfigProfile(uuid: string): Promise<IRWConfigProfile> {
+    const response = await this.client.get(`/api/config-profiles/${uuid}`, {
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = (await response.json()) as {
+      response: IRWConfigProfile;
+    };
+    return body.response;
+  }
+
+  async getNodes(): Promise<IRWNode[]> {
+    const response = await this.client.get('/api/nodes', {
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = (await response.json()) as { response: IRWNode[] };
+    return body.response;
+  }
+
+  async updateConfigProfile(
+    uuid: string,
+    config: IRWConfigProfile['config'],
+  ): Promise<void> {
+    await this.client.patch(
+      '/api/config-profiles',
+      { uuid, config },
+      { signal: AbortSignal.timeout(20_000) },
+    );
   }
 }

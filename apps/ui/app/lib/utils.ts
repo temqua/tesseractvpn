@@ -29,3 +29,12 @@ export function formatISODate(date: string | number | Date) {
 		representation: 'date',
 	});
 }
+
+export function downloadFile(filename: string, content: string, contentType = 'text/plain') {
+	const url = URL.createObjectURL(new Blob([content], { type: contentType }));
+	const link = document.createElement('a');
+	link.href = url;
+	link.download = filename;
+	link.click();
+	URL.revokeObjectURL(url);
+}

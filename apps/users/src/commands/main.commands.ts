@@ -5,6 +5,7 @@ import { dict } from '../dict';
 import { BotIncomingMessagesClient } from '../entities/bot-incoming-messages/client';
 import { getUserContactKeyboard, getUserKeyboard } from '../entities/users/users.buttons';
 import { UsersClient } from '../entities/users/users.client';
+import { VPNUser } from '../entities/users/users.types';
 import { CmdCode, CommandScope, UserRequest, VPNUserCommand } from '../enums';
 import env from '../env';
 import { globalHandler, type CommandDetailCompressed, type CommandDetails } from '../global.handler';
@@ -13,10 +14,10 @@ import { formatDate, isAdmin } from '../utils';
 import { expenseHelpMessage } from './expenses.commands';
 import { paymentsHelpMessage } from './payments.commands';
 import { plansHelpMessage } from './plans.commands';
+import { rtHelpMessage } from './referral-transactions.commands';
+import { remnawavePeersHelpMessage } from './remnawave-peers.commands';
 import { serversHelpMessage } from './servers.commands';
 import { userHelpMessage } from './users.commands';
-import { VPNUser } from '../entities/users/users.types';
-import { rtHelpMessage } from './referral-transactions.commands';
 const usersClient = new UsersClient();
 const incomingMessagesClient = new BotIncomingMessagesClient();
 const mainCommandsList = {
@@ -47,6 +48,7 @@ bot.onText(/\/start\s*(.*)/, async (msg: Message, match) => {
 		await bot.sendMessage(msg.chat.id, plansHelpMessage);
 		await bot.sendMessage(msg.chat.id, serversHelpMessage);
 		await bot.sendMessage(msg.chat.id, rtHelpMessage);
+		await bot.sendMessage(msg.chat.id, remnawavePeersHelpMessage);
 	} else {
 		const user = await usersClient.getByTelegramId(msg?.from?.id.toString() ?? '');
 
