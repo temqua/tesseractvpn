@@ -56,22 +56,22 @@ model User {
 }
 
 model Payment {
-  id                   String                @id @default(uuid())
-  userId               Int                   @map(name: "user_id")
-  paymentDate          DateTime              @default(now()) @map(name: "payment_date")
-  amount               Int
-  currency             String                @default("RUB")
-  monthsCount          Int?                  @map(name: "months_count")
-  expiresOn            DateTime?             @map(name: "expires_on")
-  parentPaymentId      String?               @map(name: "parent_payment_id")
-  planId               Int?                  @map(name: "plan_id")
-  plan                 Plan?                 @relation(fields: [planId], references: [id])
-  user                 User                  @relation(fields: [userId], references: [id])
-  parentPayment        Payment?              @relation("PaymentToChildPayment", fields: [parentPaymentId], references: [id])
-  childPayments        Payment[]             @relation("PaymentToChildPayment")
-  referralTransactions ReferralTransaction[] @relation("ReferrerTransactionsToPayment")
-  status               PaymentStatus         @default(PENDING)
-  yookassaPaymentId    String?               @unique @map(name: "yookassa_payment_id")
+  id                    String                 @id @default(uuid())
+  userId                Int                    @map(name: "user_id")
+  paymentDate           DateTime               @default(now()) @map(name: "payment_date")
+  amount                Int
+  currency              String                 @default("RUB")
+  monthsCount           Int?                   @map(name: "months_count")
+  expiresOn             DateTime?              @map(name: "expires_on")
+  parentPaymentId       String?                @map(name: "parent_payment_id")
+  planId                Int?                   @map(name: "plan_id")
+  plan                  Plan?                  @relation(fields: [planId], references: [id])
+  user                  User                   @relation(fields: [userId], references: [id])
+  parentPayment         Payment?               @relation("PaymentToChildPayment", fields: [parentPaymentId], references: [id])
+  childPayments         Payment[]              @relation("PaymentToChildPayment")
+  referralTransactions  ReferralTransaction[]  @relation("ReferrerTransactionsToPayment")
+  status                PaymentStatus          @default(PENDING)
+  yookassaPaymentId     String?                @unique @map(name: "yookassa_payment_id")
   yookassaNotifications YookassaNotification[]
 
   @@map("payments")
@@ -145,17 +145,17 @@ model ServersUsers {
 }
 
 model RemnawavePeer {
-  id                  String             @id @default(uuid())
-  userId              Int                @map("user_id")
-  user                User               @relation(fields: [userId], references: [id])
-  inboundTag          String             @map("inbound_tag")
-  peerEmail           String             @map("peer_email")
-  publicKey           String?            @map("public_key")
-  configName          String             @map("config_name")
-  encryptedPrivateKey String             @map("encrypted_private_key")
+  id                  String              @id @default(uuid())
+  userId              Int                 @map("user_id")
+  user                User                @relation(fields: [userId], references: [id])
+  inboundTag          String              @map("inbound_tag")
+  peerEmail           String              @map("peer_email")
+  publicKey           String?             @map("public_key")
+  configName          String              @map("config_name")
+  encryptedPrivateKey String              @map("encrypted_private_key")
   status              RemnawavePeerStatus @default(ACTIVE)
-  createdAt           DateTime           @default(now()) @map("created_at")
-  updatedAt           DateTime           @updatedAt @map("updated_at")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
 
   @@unique([userId, inboundTag])
   @@index([inboundTag])

@@ -56,12 +56,5 @@ export default async function RemnawavePeersPage(props: {
 		username: user.username,
 	}));
 
-	return (
-		<AllPeers
-			initialData={response.data}
-			count={response.count}
-			initialInbounds={inbounds}
-			users={users}
-		/>
-	);
+	return <AllPeers initialData={response.data} count={response.count} initialInbounds={inbounds} users={users} />;
 }
