@@ -91,13 +91,13 @@ export class RemnawavePeersRepository {
     });
   }
 
-  async findByUserAndInbound(
-    userId: number,
+  async findByInboundAndEmail(
     inboundTag: string,
+    peerEmail: string,
     tx?: RemnawavePeerTx,
   ): Promise<RemnawavePeer | null> {
     return await (tx ?? this.databaseService.client).remnawavePeer.findUnique({
-      where: { userId_inboundTag: { userId, inboundTag } },
+      where: { inboundTag_peerEmail: { inboundTag, peerEmail } },
     });
   }
 
@@ -116,7 +116,7 @@ export class RemnawavePeersRepository {
 
   async create(
     data: {
-      userId: number;
+      userId: number | null;
       inboundTag: string;
       peerEmail: string;
       publicKey: string;

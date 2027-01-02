@@ -3,7 +3,8 @@ import apiClient from '../api-client';
 import { RemnawavePeerConfigResult, RemnawavePeerInbound, RemnawavePeerView } from './definitions';
 
 export interface CreateRemnawavePeerDto {
-	userId: number;
+	userId?: number;
+	peerEmail?: string;
 	inboundTag: string;
 	configName: string;
 }

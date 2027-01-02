@@ -146,8 +146,8 @@ model ServersUsers {
 
 model RemnawavePeer {
   id                  String              @id @default(uuid())
-  userId              Int                 @map("user_id")
-  user                User                @relation(fields: [userId], references: [id])
+  userId              Int?                @map("user_id")
+  user                User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   inboundTag          String              @map("inbound_tag")
   peerEmail           String              @map("peer_email")
   publicKey           String?             @map("public_key")
@@ -157,7 +157,7 @@ model RemnawavePeer {
   createdAt           DateTime            @default(now()) @map("created_at")
   updatedAt           DateTime            @updatedAt @map("updated_at")
 
-  @@unique([userId, inboundTag])
+  @@unique([inboundTag, peerEmail])
   @@index([inboundTag])
   @@map("remnawave_peers")
 }

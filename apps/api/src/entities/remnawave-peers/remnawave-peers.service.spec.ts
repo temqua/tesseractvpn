@@ -77,9 +77,11 @@ describe('RemnawavePeersService', () => {
       list: jest.fn(async () => []),
       listByUser: jest.fn(async () => []),
       findById: jest.fn(async () =>
-        createdRecord ? { ...createdRecord, user } : null,
+        createdRecord
+          ? { ...createdRecord, user: createdRecord.userId ? user : null }
+          : null,
       ),
-      findByUserAndInbound: jest.fn(async () => null),
+      findByInboundAndEmail: jest.fn(async () => null),
       findUserById: jest.fn(async () => user),
       create: jest.fn(async (data) => {
         createdRecord = {
@@ -200,6 +202,19 @@ describe('RemnawavePeersService', () => {
     expect(updated.inbounds[0].settings.peers[0].allowedIPs[0]).toBe(
       '10.7.0.2/32',
     );
+  });
+
+  it('creates a server-to-server peer without a user', async () => {
+    const result = await service.create({
+      peerEmail: 'server.example.com',
+      inboundTag: 'WG_LV_IN',
+      configName: 'srv',
+    });
+
+    expect(result.peer.userId).toBeNull();
+    expect(result.peer.user).toBeNull();
+    expect(result.peer.peerEmail).toBe('server.example.com');
+    expect(result.config).toContain('Endpoint = vpn.example.com:51820');
   });
 
   it('rejects an invalid config name', async () => {

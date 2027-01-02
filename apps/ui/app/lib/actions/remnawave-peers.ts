@@ -5,8 +5,11 @@ import { treeifyError } from 'zod';
 import { remnawavePeersClient } from '../api/remnawave-peers/client';
 
 export async function createAction(state: RemnawavePeerFormState, formData: FormData) {
+	const rawUserId = formData.get('userId') as string;
+	const peerEmail = ((formData.get('peerEmail') as string) ?? '').trim();
 	const body = {
-		userId: Number(formData.get('userId')),
+		userId: rawUserId ? Number(rawUserId) : undefined,
+		peerEmail: peerEmail || undefined,
 		inboundTag: (formData.get('inboundTag') as string) ?? '',
 		configName: (formData.get('configName') as string) ?? '',
 	};

@@ -234,7 +234,7 @@ export default function RemnawavePeersAll({ initialData, count, initialInbounds,
 				id: peer.id,
 				inboundTag: peer.inboundTag,
 				peerEmail: peer.peerEmail,
-				username: peer.user.username,
+				username: peer.user?.username ?? '—',
 			})),
 		[peers],
 	);
@@ -341,7 +341,7 @@ export default function RemnawavePeersAll({ initialData, count, initialInbounds,
 									onValueChange={setSelectedInbound}
 								/>
 							</FormField>
-							<FormField id="user" label="User">
+							<FormField id="user" label="User (необязательно)">
 								<PeerCombobox
 									items={userItems}
 									value={selectedUser}
@@ -355,6 +355,11 @@ export default function RemnawavePeersAll({ initialData, count, initialInbounds,
 									}}
 								/>
 							</FormField>
+							{!selectedUser && (
+								<FormField id="peerEmail" label="Peer email (для server-to-server)">
+									<Input name="peerEmail" placeholder="peer@example.com" />
+								</FormField>
+							)}
 							<FormField id="configName" label="Имя конфига">
 								<Input
 									name="configName"

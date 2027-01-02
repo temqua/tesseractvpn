@@ -105,11 +105,20 @@ export class RemnawavePeersService {
   async create(
     dto: CreateRemnawavePeerDto,
   ): Promise<RemnawavePeerConfigResult> {
-    const user = await this.repository.findUserById(dto.userId);
-    if (!user) throw new NotFoundException(`User ${dto.userId} not found`);
+    const user = dto.userId
+      ? await this.repository.findUserById(dto.userId)
+      : null;
+    if (dto.userId && !user) {
+      throw new NotFoundException(`User ${dto.userId} not found`);
+    }
+    const peerEmail = user
+      ? `${user.username}_${user.id}`
+      : dto.peerEmail?.trim();
+    if (!peerEmail) {
+      throw new BadRequestException('userId or peerEmail is required');
+    }
     const configName = this.validateConfigName(dto.configName);
     const resolved = await this.resolveInbound(dto.inboundTag);
-    const peerEmail = `${user.username}_${user.id}`;
     const privateKey = this.generatePrivateKey();
     const publicKey = this.publicKeyFromPrivate(privateKey);
     const encryptedPrivateKey = this.encrypt(privateKey);
@@ -119,22 +128,25 @@ export class RemnawavePeersService {
       recordId = await this.repository.withProfileLock(
         resolved.profileUuid,
         async (tx) => {
-          const existing = await this.repository.findByUserAndInbound(
-            user.id,
+          const existing = await this.repository.findByInboundAndEmail(
             resolved.inboundTag,
+            peerEmail,
             tx,
           );
           if (existing) {
-            throw new ConflictException(
-              `Peer for user ${user.id} already exists`,
-            );
+            throw new ConflictException(`Peer ${peerEmail} already exists`);
           }
 
           const context = await this.loadInbound(
             resolved.profileUuid,
             resolved.inboundTag,
           );
-          if (context.peers.some((peer) => peer.publicKey === publicKey)) {
+          if (
+            context.peers.some(
+              (peer) =>
+                peer.publicKey === publicKey || peer.email === peerEmail,
+            )
+          ) {
             throw new ConflictException(`Peer ${peerEmail} already exists`);
           }
           const address = this.allocateAddress(context.settings, context.peers);
@@ -154,7 +166,7 @@ export class RemnawavePeersService {
 
           const record = await this.repository.create(
             {
-              userId: user.id,
+              userId: user?.id ?? null,
               inboundTag: context.inboundTag,
               peerEmail,
               publicKey,

@@ -17,14 +17,14 @@ export interface RemnawavePeerInbound {
 
 export interface RemnawavePeerView {
 	id: string;
-	userId: number;
+	userId: number | null;
 	user: {
 		id: number;
 		username: string;
 		firstName: string | null;
 		lastName: string | null;
 		telegramId: string | null;
-	};
+	} | null;
 	peerEmail: string;
 	inboundTag: string;
 	createdAt: string;

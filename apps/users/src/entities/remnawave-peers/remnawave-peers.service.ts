@@ -162,7 +162,7 @@ export class RemnawavePeersService {
 		for (const [index, peer] of peers.entries()) {
 			await bot.sendMessage(
 				chatId,
-				`User: ${peer.user.username} (id ${peer.userId})\nPeer email: ${peer.peerEmail}\nInbound: ${peer.inboundTag}`,
+				`User: ${peer.user?.username ?? '—'} (id ${peer.userId ?? '—'})\nPeer email: ${peer.peerEmail}\nInbound: ${peer.inboundTag}`,
 				{ reply_markup: { inline_keyboard: [getPeerButtons(index)] } },
 			);
 		}
