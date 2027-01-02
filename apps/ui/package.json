@@ -1,6 +1,6 @@
 {
 	"name": "@tesseractvpn/admin-ui",
-	"version": "1.0.0-alpha.01",
+	"version": "1.0.0-alpha.02",
 	"private": true,
 	"scripts": {
 		"dev": "bun --bun next dev",
