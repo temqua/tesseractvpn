@@ -17,7 +17,7 @@ export class RemnawavePeersClient {
 		return (await client.get(`/users/${userId}/remnawave-peers`)) as RemnawavePeerView[];
 	}
 
-	async create(dto: { userId: number; inboundTag: string; configName: string }) {
+	async create(dto: { userId?: number; peerEmail?: string; inboundTag: string; configName: string }) {
 		const result = await client.post('/keys/remnawave/peers', {
 			body: JSON.stringify(dto),
 		});

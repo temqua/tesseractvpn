@@ -58,15 +58,16 @@ export class RemnawavePeersService {
 		const chatId = message.chat.id;
 		if (this.params.get('awaitingConfigName')) {
 			const userId = this.params.get('userId') as number | undefined;
+			const peerEmail = this.params.get('peerEmail') as string | undefined;
 			const inbound = this.params.get('inbound') as RemnawavePeerInbound | undefined;
 			const configName = (message.text ?? '').trim();
-			if (!userId || !inbound || !configName) {
+			if ((!userId && !peerEmail) || !inbound || !configName) {
 				await bot.sendMessage(chatId, 'Enter config name');
 				return;
 			}
 			try {
 				const result = await this.client.create({
-					userId,
+					...(userId ? { userId } : { peerEmail }),
 					inboundTag: inbound.inboundTag,
 					configName,
 				});
@@ -78,7 +79,7 @@ export class RemnawavePeersService {
 				);
 				await bot.sendMessage(
 					chatId,
-					`Peer created\nUser: ${result.peer.user.username} (id ${result.peer.userId})\nPeer email: ${result.peer.peerEmail}\nInbound: ${result.peer.inboundTag}`,
+					`Peer created\nUser: ${result.peer.user?.username ?? '—'} (id ${result.peer.userId ?? '—'})\nPeer email: ${result.peer.peerEmail}\nInbound: ${result.peer.inboundTag}`,
 				);
 				this.reset();
 				globalHandler.finishCommand();
@@ -87,10 +88,28 @@ export class RemnawavePeersService {
 			}
 			return;
 		}
+		if (this.params.get('awaitingPeerEmail')) {
+			const peerEmail = (message.text ?? '').trim();
+			if (!peerEmail) {
+				await bot.sendMessage(chatId, 'Enter peer email');
+				return;
+			}
+			this.params.delete('awaitingPeerEmail');
+			this.params.set('peerEmail', peerEmail);
+			this.params.set('awaitingConfigName', true);
+			await bot.sendMessage(chatId, 'Enter config name (without .conf):');
+			return;
+		}
 		if (!this.params.get('awaitingUsername')) return;
 		const username = (message.text ?? '').trim();
 		if (!username) {
 			await bot.sendMessage(chatId, 'Enter username');
+			return;
+		}
+		if (username === '-') {
+			this.params.delete('awaitingUsername');
+			this.params.set('awaitingPeerEmail', true);
+			await bot.sendMessage(chatId, 'Enter peer email for server-to-server peer:');
 			return;
 		}
 		try {
@@ -136,7 +155,7 @@ export class RemnawavePeersService {
 		}
 		this.params.set('inbound', inbound);
 		this.params.set('awaitingUsername', true);
-		await bot.sendMessage(chatId, 'Enter Tesseract user username:');
+		await bot.sendMessage(chatId, 'Enter Tesseract user username or "-" for server-to-server peer:');
 	}
 
 	private async list(chatId: number) {
